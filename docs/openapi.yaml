@@ -1,0 +1,110 @@
+openapi: 3.1.0
+info:
+  title: TaskFlow API
+  version: 0.1.0-rc.1
+  description: TaskFlow distributed job queue and workflow orchestration API.
+servers:
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      security: []
+      responses: { '200': { description: OK } }
+  /readyz:
+    get:
+      summary: Readiness check
+      security: []
+      responses: { '200': { description: Ready }, '503': { description: Not ready } }
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      security: []
+      responses: { '200': { description: Metrics } }
+  /api/v1/auth/setup:
+    post:
+      summary: Initial setup
+      security: []
+      responses: { '201': { description: Created } }
+  /api/v1/auth/login:
+    post:
+      summary: Login
+      security: []
+      responses: { '200': { description: Logged in } }
+  /api/v1/auth/logout:
+    post:
+      summary: Logout
+      responses: { '204': { description: Logged out } }
+  /api/v1/auth/me:
+    get:
+      summary: Current user
+      responses: { '200': { description: User } }
+  /api/v1/projects:
+    get:
+      summary: List projects
+      responses: { '200': { description: Projects } }
+    post:
+      summary: Create project
+      responses: { '201': { description: Created } }
+  /api/v1/projects/{projectID}/jobs:
+    get:
+      summary: List jobs
+      parameters:
+        - in: path
+          name: projectID
+          required: true
+          schema: { type: string, format: uuid }
+      responses: { '200': { description: Jobs } }
+    post:
+      summary: Submit job
+      parameters:
+        - in: path
+          name: projectID
+          required: true
+          schema: { type: string, format: uuid }
+      responses: { '201': { description: Created } }
+  /api/v1/projects/{projectID}/jobs/{jobID}:
+    get:
+      summary: Get job
+      parameters:
+        - { in: path, name: projectID, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: jobID, required: true, schema: { type: string, format: uuid } }
+      responses: { '200': { description: Job } }
+  /api/v1/projects/{projectID}/jobs/{jobID}/retry:
+    post:
+      summary: Retry job
+      responses: { '200': { description: Retried } }
+  /api/v1/projects/{projectID}/jobs/{jobID}/cancel:
+    post:
+      summary: Cancel job
+      responses: { '200': { description: Cancelled } }
+  /api/v1/projects/{projectID}/queues:
+    get: { summary: List queues, responses: { '200': { description: OK } } }
+    post: { summary: Create queue, responses: { '201': { description: Created } } }
+  /api/v1/projects/{projectID}/queues/{queueID}/pause:
+    post: { summary: Pause queue, responses: { '200': { description: OK } } }
+  /api/v1/projects/{projectID}/queues/{queueID}/resume:
+    post: { summary: Resume queue, responses: { '200': { description: OK } } }
+  /api/v1/projects/{projectID}/workflows:
+    get: { summary: List workflows, responses: { '200': { description: OK } } }
+    post: { summary: Create workflow, responses: { '201': { description: Created } } }
+  /api/v1/projects/{projectID}/workflows/{workflowID}/run:
+    post: { summary: Run workflow, responses: { '201': { description: Started } } }
+  /api/v1/projects/{projectID}/schedules:
+    get: { summary: List schedules, responses: { '200': { description: OK } } }
+    post: { summary: Create schedule, responses: { '201': { description: Created } } }
+  /api/v1/projects/{projectID}/dead-letter:
+    get: { summary: List dead letters, responses: { '200': { description: OK } } }
+  /api/v1/projects/{projectID}/events:
+    get: { summary: SSE events, responses: { '200': { description: Event stream } } }
+  /api/v1/worker/register:
+    post: { summary: Register worker, responses: { '200': { description: OK } } }
+  /api/v1/worker/jobs/claim:
+    post: { summary: Claim jobs, responses: { '200': { description: OK } } }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

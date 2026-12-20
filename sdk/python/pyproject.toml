@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "taskflow-client"
+version = "0.1.0rc1"
+description = "TaskFlow Python client"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["requests>=2.31.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0", "build>=1.2.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

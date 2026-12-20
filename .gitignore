@@ -1,0 +1,60 @@
+# Binaries
+/bin/
+/dist/
+/tmp/
+/.taskflow/
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+coverage.html
+*.prof
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Node/Bun
+node_modules/
+apps/dashboard/node_modules/
+apps/docs/node_modules/
+sdk/typescript/node_modules/
+apps/dashboard/dist/
+apps/docs/dist/
+sdk/typescript/dist/
+.playwright/
+playwright-report/
+test-results/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+sdk/python/.venv/
+sdk/python/dist/
+sdk/python/build/
+*.egg-info/
+
+# Generated
+/docs/release-readiness-report.local.md
+
+# OS
+Thumbs.db
+apps/dashboard/tsconfig.tsbuildinfo
+tsconfig.tsbuildinfo
+
+apps/docs/.astro/

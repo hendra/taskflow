@@ -1,0 +1,16 @@
+.git
+.github
+bin
+dist
+node_modules
+apps/dashboard/node_modules
+apps/docs/node_modules
+sdk/typescript/node_modules
+sdk/python/.venv
+.env
+.env.*
+!.env.example
+*.log
+coverage.out
+coverage.html
+tmp
