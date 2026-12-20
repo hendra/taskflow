@@ -12,7 +12,7 @@ COPY apps/dashboard ./apps/dashboard
 WORKDIR /src/apps/dashboard
 RUN if [ -f package.json ]; then npm ci 2>/dev/null || npm install; npm run build; else mkdir -p dist && echo '<!doctype html><html><body><p>Dashboard not built</p></body></html>' > dist/index.html; fi
 
-FROM alpine:3.20
+FROM alpine:3.25
 RUN addgroup -S taskflow && adduser -S taskflow -G taskflow
 WORKDIR /app
 RUN apk add --no-cache ca-certificates tzdata wget
