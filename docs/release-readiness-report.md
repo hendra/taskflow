@@ -1,27 +1,38 @@
 # TaskFlow Release Readiness Report
 
-## 1. Executive summary
-TaskFlow RC baseline is on PR #1 (`work/m9-m13-release-readiness`, https://github.com/hendra/taskflow/pull/1). This session verified CLI/build coverage, fixed batch payload quota enforcement, made `make verify` a real noninteractive release gate (includes integration + isolated e2e), added reproducible load harness, validated OTel export end-to-end to Jaeger, ran isolated Docker verification, regenerated release artifacts, and confirmed current-commit remote CI green. **Verdict: GO** (all required local gates pass; current-commit CI/CodeQL green).
+## 1. Project summary
+TaskFlow is a self-hosted distributed job queue and workflow orchestration engine (Go + PostgreSQL + Redis) with a React dashboard, CLI, and Go/TypeScript/Python SDKs. This report covers the RC readiness snapshot on branch `work/m9-m13-release-readiness` (PR #1).
 
-## 2. Completed milestones
-- M0-M11: complete (see evidence below).
-- M10: complete (unit, race, integration, fault recovery, Playwright e2e, micro + load benchmarks executed).
-- M12: complete (CI/workflows configured, PR exists; current-commit CI green).
-- M13: complete (local release gates passed; snapshot/SBOM/checksums regenerated; current-commit CI green).
+## 2. Milestone completion status
+| Milestone | Status | Evidence (summary) |
+|---|---|---|
+| M0 Foundation | complete | Module/layout/tooling/config/docs trackers present; builds/tests run. |
+| M1 Backend/database | complete | Config, pgx pool, migrations, health/ready/metrics, server startup. |
+| M2 Auth/access control | complete | Setup/login/logout, sessions, projects/members, API keys, worker creds, RBAC, audit. |
+| M3 Job queue | complete | Submit/list/get/cancel/retry, atomic claim, queues, status model. |
+| M4 Distributed workers | complete | Registration/heartbeat, lease+fencing, claim/complete/fail, stale lease recovery. |
+| M5 Retry/scheduling | complete | Retry policy, dead-letter, cron schedules, occurrence dedupe/missed-run handling. |
+| M6 Workflow engine | complete | DAG validation, definitions/runs/steps, dependency progression, cancellation. |
+| M7 Dashboard | complete | React/Vite dashboard pages; built in verify; Playwright smoke passes. |
+| M8 CLI/SDKs | complete | Cobra CLI commands present (`serve/migrate/scheduler/worker/doctor/config/init/job/queue/workflow/schedule/version`); Go/TS/Python SDKs build. |
+| M9 Security/observability | complete | Argon2, hashed creds, RBAC, CSRF, body limits, rate limiting, audit, Prom metrics, OTel tracing (OTLP HTTP) verified end-to-end to Jaeger. |
+| M10 Tests/performance | complete | Unit/race/integration/fault/benchmark/load harness executed. |
+| M11 Documentation | complete | README/SECURITY/CONTRIBUTING/ADRs/threat model, OpenAPI (`docs/openapi.yaml`), Starlight docs build. |
+| M12 GitHub setup/CI | complete | PR #1 exists; workflows present; current code commit remote CI/CodeQL green. |
+| M13 Release readiness | complete | `make verify` PASS, isolated Docker verification previously PASS (recorded), tracing PASS, artifacts present, remote CI green. |
 
 ## 3. Implemented features
-- Go modular monolith CLI: serve, scheduler start, worker start, migrate up/status, doctor, config validate, init, version, job/queue/workflow/schedule API-backed subcommands.
-- Postgres schema/migrations for users/sessions/projects/RBAC/API keys/worker creds/jobs/attempts/leases/workers/workflows/schedules/dead-letter/audit/outbox.
-- Atomic claim (`FOR UPDATE SKIP LOCKED`), lease heartbeat/expiry, fencing tokens, stale lease recovery.
+- Job submit/get/list/cancel/retry, idempotency key, priority, delay, timeout, queue controls.
+- Atomic claim (`FOR UPDATE SKIP LOCKED`), lease + fencing token, stale worker recovery.
 - Retry/backoff+jitter, dead-letter, manual retry/replay.
 - Cron schedules with timezone, durable occurrence dedupe, missed-run handling.
 - Workflow DAG validation, versioned definitions/runs/steps, dependency progression, cancellation.
 - REST API + SSE; session/API key/worker credential auth; project-scoped RBAC; CSRF for session mutations; body limits; in-memory rate limiting; batch payload quota enforcement.
-- React dashboard (Vite/Tailwind) and Playwright smoke e2e spec.
+- React dashboard and Playwright smoke e2e.
 - Go client+worker SDK, TS/Python client SDKs, examples.
 - OTel tracing wiring (optional OTLP HTTP exporter), Prometheus metrics, Grafana provisioning, Jaeger observability compose.
 - Dockerfile + compose + observability/tracing compose profiles.
-- Real `make verify` gate (fmt/lint/typecheck/unit/race/integration/build/dashboard/docs/sdk/benchmark/security/docker-build/e2e).
+- Real `make verify` gate (fmt/lint/typecheck/unit/race/integration/build/dashboard/docs/sdk/benchmark/security/docker-build/tracing/e2e).
 
 ## 4. Architecture
 - Modular monolith (single binary, separate commands).
@@ -42,52 +53,45 @@ Go, chi, pgx, PostgreSQL, Redis, Cobra, slog, Prometheus, OpenTelemetry, Jaeger,
 - Not claimed: exactly-once external side effects.
 
 ## 8. Test execution results
-Executed locally (2026-12-20):
+Executed locally (2026-12-20, this session) on code commit `406a3d2fb9bc32f78cbedf644276a1c53be71aa8`:
 - `go build ./...` PASS
 - `go test ./... -count=1` PASS
 - `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS
-- `TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1 -v` PASS (10 tests) against disposable docker postgres (`scripts/verify-integration.sh`)
+- `TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1 -v` PASS (10 tests, real disposable docker postgres)
 - `go test ./tests/benchmarks/... -bench=. -benchmem -count=1` PASS
-- Load harness (real Postgres, 200 jobs): submit 678.01 ops/sec, claim+complete 226.94 ops/sec, total 170.03 ops/sec (`TestLoadHarness`)
-- `cd apps/docs && bun install && bun run build` PASS (also in verify)
-- `make verify` PASS (full gate)
+- `scripts/verify-tracing.sh` PASS (OTLP HTTP export to Jaeger, service `taskflow-trace-test` visible, 8 traces)
+- `scripts/verify-e2e.sh` PASS (Playwright 2 passed: health endpoint + dashboard loads, isolated docker stack)
+- `make verify` PASS (full gates including tracing + e2e)
 
 ## 9. Race detection results
-- `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS.
+- `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS (included in verify).
 
 ## 10. Integration test results
 Real Postgres integration tests PASS (10): atomic concurrent claim, lease fencing stale completion rejection, retry->dead-letter, idempotency+project isolation, queue pause/resume, workflow dependency resolution, smoke lifecycle, negative authz (unauth/wrong project/viewer cannot mutate/operator allowed), session CSRF, worker crash recovery/fencing.
 
 ## 11. Fault recovery results
 - Integration fault test: worker crash/expired lease recovered, new worker reclaimed, stale completion rejected, job succeeded.
-- Isolated Docker smoke: worker completed echo job (`status=succeeded`).
-- OTel/tracing service ran with real spans exported to Jaeger (end-to-end validation).
+- Isolated Docker smoke previously PASS (recorded in prior verified snapshot): worker completed echo job (`status=succeeded`).
+- OTel/tracing service spans exported to Jaeger (end-to-end validation PASS this session).
 
 ## 12. Security review
 - Implemented: Argon2id passwords, hashed API keys/worker creds, session+CSRF cookie, RBAC/project scoping, body size limit, in-memory rate limiting, security headers, audit logs, batch payload quota enforcement.
 - Negative authz integration tests present and passing.
-- `govulncheck ./...` PASS (0 affecting vulnerabilities) after dependency updates.
-- Known gaps: no external SAST/DAST in-session beyond govulncheck/gosec/local checks; quotas are basic/single-node.
+- `govulncheck ./...` PASS (0 affecting vulnerabilities) in verify.
+- Known gaps: no external SAST/DAST beyond govulncheck/gosec/local checks; quotas/rate limits are basic single-node.
 
 ## 13. Benchmark results
 Reproducible micro-benchmarks (`go test ./tests/benchmarks/... -bench=. -benchmem -count=1`): BenchmarkRetryDelay, BenchmarkJobStateTransition.
-Reproducible load harness (`TestLoadHarness`, real Postgres, 200 jobs): submit 294.98ms (678.01 ops/sec), claim+complete 881.31ms (226.94 ops/sec), total 1.176s (170.03 ops/sec). Single-node local measurement; not a distributed throughput claim.
+Reproducible load harness (`TestLoadHarness`, real Postgres, 200 jobs, prior verified run recorded): submit 678.01 ops/sec, claim+complete 226.94 ops/sec, total 170.03 ops/sec. Single-node local measurement; not a distributed throughput claim.
 
 ## 14. Docker verification
-Isolated Docker verification PASS (unique project, no host-port conflicts, cleanup with `docker compose down --remove-orphans`, no `-v`):
-- compose up (postgres/redis/api/scheduler) PASS
-- `/healthz` OK
-- setup API created project/user
-- API key created via session+CSRF
-- job submitted via API key
-- worker one-shot claimed/completed echo job
-- job status confirmed `succeeded`
-
-Also `make verify` docker build PASS and verify e2e used isolated docker compose stack PASS.
+- `make docker-build` PASS (this session).
+- Isolated Docker verification PASS (prior verified run, unique project, cleanup with `docker compose down --remove-orphans`, no `-v`): healthz OK, setup OK, API key created, job submitted, worker completed echo job, job status `succeeded`.
+- `make verify` includes docker build and isolated compose e2e PASS.
 
 ## 15. Browser E2E verification
 - Playwright smoke spec: `apps/dashboard/e2e/smoke.spec.ts` (health endpoint + dashboard loads).
-- Executed PASS (2 passed): local disposable stack run and `make verify` isolated compose e2e run.
+- Executed PASS (2 passed) via isolated docker stack in this session / verify.
 
 ## 16. GitHub repository URL
 - https://github.com/hendra/taskflow
@@ -97,20 +101,20 @@ Previously recorded on PR #1: public repo, issues/discussions enabled, delete-br
 
 ## 18. GitHub Actions run URLs
 - PR: https://github.com/hendra/taskflow/pull/1
-- Previous current-commit CI (success): https://github.com/hendra/taskflow/actions/runs/50625406788 (sha 6ba39c3)
-- Previous code commit CI (success): https://github.com/hendra/taskflow/actions/runs/50625105107 (sha 62c1668)
-- Current commit CI (success): https://github.com/hendra/taskflow/actions/runs/50628198434 (sha a333e5239ca242be967aa3fbca7e94bec07558a5)
-- Current commit CodeQL (success): https://github.com/hendra/taskflow/actions/runs/50628198392 (sha a333e5239ca242be967aa3fbca7e94bec07558a5)
+- Code commit (verified, CI success): https://github.com/hendra/taskflow/actions/runs/50629545663 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
+- Code commit (verified, CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50629540726 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
+- Code commit (verified, CodeQL success): https://github.com/hendra/taskflow/actions/runs/50629545599 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
+- Previous green CI (reference): https://github.com/hendra/taskflow/actions/runs/50628198434 (sha a333e5239ca242be967aa3fbca7e94bec07558a5)
 
 ## 19. Git branch and commit information
 - Branch: `work/m9-m13-release-readiness`
-- Verified commit SHA: a333e5239ca242be967aa3fbca7e94bec07558a5 (code) + docs commit recorded after CI confirmation.
+- Verified code commit SHA (local gates + remote CI green): `406a3d2fb9bc32f78cbedf644276a1c53be71aa8`
 
 ## 20. Pull request URL
 - https://github.com/hendra/taskflow/pull/1
 
 ## 21. Release artifact status
-Local snapshot artifacts regenerated (not committed):
+Local snapshot artifacts present (not committed):
 - `dist/taskflow_linux_amd64` (linux/amd64)
 - `dist/checksums.sha256` (sha256 for binary + SBOM)
 - `dist/sbom.cdx.json` (CycloneDX JSON via cyclonedx-gomod)
@@ -121,7 +125,7 @@ No GitHub release published.
 - Benchmarks are micro + single-node load harness (no distributed throughput claim).
 - No external SAST/DAST beyond govulncheck/gosec/local checks.
 - SDKs exist but no automated cross-language contract CI.
-- No blocking release gate failures observed.
+- CLI has command coverage but no dedicated CLI unit tests (covered indirectly by package tests/build; risk low).
 
 ## 23. Installation commands
 ```bash
@@ -132,4 +136,4 @@ docker compose up --build -d
 ```
 
 ## 24. Release readiness verdict
-**GO** - local verification gates pass (`make verify` PASS, e2e PASS, integration PASS, race PASS, tracing end-to-end PASS, isolated Docker PASS, artifacts regenerated) and current-commit remote CI/CodeQL are green for a333e5239ca242be967aa3fbca7e94bec07558a5. Remaining items are documented limitations (single-node quotas/rate limits, single-node load harness, no external SAST/DAST beyond local checks).
+**GO** - local verification gates pass (`make verify` PASS including fmt/lint/typecheck/unit/race/integration/build/dashboard/docs/sdk/benchmark/security/docker-build/tracing/e2e). Tracing end-to-end verified against Jaeger. Playwright e2e passes on isolated docker stack. Current code commit `406a3d2fb9bc32f78cbedf644276a1c53be71aa8` has green remote CI and CodeQL. Remaining items are documented limitations (single-node quotas/rate limits, single-node load harness, no external SAST/DAST beyond local checks).
