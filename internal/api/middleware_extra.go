@@ -12,10 +12,10 @@ type rateBucket struct {
 }
 
 type rateLimiter struct {
-	mu   sync.Mutex
+	mu      sync.Mutex
 	buckets map[string]rateBucket
-	limit int
-	window time.Duration
+	limit   int
+	window  time.Duration
 }
 
 func newRateLimiter(limit int, window time.Duration) *rateLimiter {
