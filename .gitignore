@@ -56,3 +56,5 @@ sdk/python/build/
 Thumbs.db
 apps/dashboard/tsconfig.tsbuildinfo
 tsconfig.tsbuildinfo
+
+apps/docs/.astro/

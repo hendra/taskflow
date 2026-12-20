@@ -1,0 +1,11 @@
+{
+  "annotations": {"list": []},
+  "panels": [
+    {"type":"stat","title":"Jobs Succeeded","gridPos":{"h":4,"w":6,"x":0,"y":0},"targets":[{"expr":"sum(taskflow_jobs_succeeded_total)"}]},
+    {"type":"stat","title":"Jobs Failed","gridPos":{"h":4,"w":6,"x":6,"y":0},"targets":[{"expr":"sum(taskflow_jobs_failed_total)"}]},
+    {"type":"timeseries","title":"API Latency","gridPos":{"h":8,"w":12,"x":0,"y":4},"targets":[{"expr":"histogram_quantile(0.95, sum(rate(taskflow_api_request_duration_seconds_bucket[5m])) by (le))"}]}
+  ],
+  "schemaVersion": 39,
+  "title": "TaskFlow Overview",
+  "version": 1
+}

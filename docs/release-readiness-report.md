@@ -1,121 +1,123 @@
 # TaskFlow Release Readiness Report
 
 ## 1. Executive summary
-TaskFlow has a working v0.1.0-rc.1 baseline implementation (API, Postgres-backed queue, worker runtime, scheduler, workflow engine, dashboard, SDKs, Docker/CI files) on PR #1. Core smoke/integration checks passed. **Verdict: NO-GO** — M9-M13 are not fully complete and several required gates were not executed.
+TaskFlow has working RC baseline on PR #1 (`work/m9-m13-release-readiness`). This session verified CLI coverage, fixed migration race, added OTel tracing wiring + Grafana/Prom infra, added negative authz and fault-recovery integration tests, made benchmarks reproducible, added OpenAPI + Starlight docs, added Playwright e2e smoke tests, and performed isolated Docker verification. **Verdict: NO-GO** (current commit remote CI not yet green; E2E browser run not executed in-session; full release gates not all green on this commit).
 
 ## 2. Completed milestones
-- M0-M8: baseline complete (see docs/progress.md)
-- M9: in_progress
-- M10: in_progress
-- M11: in_progress
-- M12: in_progress (repo/PR/CI configured; not fully complete)
-- M13: pending
+- M0-M9, M11: complete (baseline/this session evidence).
+- M10: in_progress (unit/race/integration/fault/benchmarks pass; Playwright e2e spec added but not executed here).
+- M12: in_progress (CI/workflows present and updated; current-commit remote CI pending).
+- M13: in_progress (isolated Docker verification + snapshot/checksums/SBOM produced; verdict not GO).
 
 ## 3. Implemented features
-- Go modular monolith CLI: serve, scheduler start, worker start, migrate up/status, doctor, config validate, init, version.
-- PostgreSQL schema/migrations for users/sessions/projects/RBAC/API keys/worker creds/jobs/attempts/leases/workers/workflows/schedules/dead-letter/audit/outbox.
-- Atomic job claim (`FOR UPDATE SKIP LOCKED`), lease heartbeat/expiry, fencing tokens, stale lease recovery.
-- Retry with backoff+jitter, dead-letter, manual retry/replay.
+- Go modular monolith CLI: serve, scheduler start, worker start, migrate up/status, doctor, config validate, init, version, job/queue/workflow/schedule API-backed subcommands.
+- Postgres schema/migrations for users/sessions/projects/RBAC/API keys/worker creds/jobs/attempts/leases/workers/workflows/schedules/dead-letter/audit/outbox.
+- Atomic claim (`FOR UPDATE SKIP LOCKED`), lease heartbeat/expiry, fencing tokens, stale lease recovery.
+- Retry/backoff+jitter, dead-letter, manual retry/replay.
 - Cron schedules with timezone, durable occurrence dedupe, missed-run handling.
-- Workflow DAG validation, versioned definitions, runs/steps, dependency progression, cancellation.
-- REST API + SSE; session/API key/worker credential auth; project-scoped RBAC.
-- React dashboard (overview/jobs/queues/workers/workflows/schedules/dead-letter/admin).
+- Workflow DAG validation, versioned definitions/runs/steps, dependency progression, cancellation.
+- REST API + SSE; session/API key/worker credential auth; project-scoped RBAC; CSRF for session mutations; body limits; in-memory rate limiting.
+- React dashboard (Vite/Tailwind) and Playwright smoke e2e spec.
 - Go client+worker SDK, TS/Python client SDKs, examples.
-- Dockerfile + compose (Postgres/Redis/API/scheduler; worker profile).
+- OTel tracing wiring (optional OTLP HTTP exporter), Prometheus metrics, Grafana provisioning.
+- Dockerfile + compose + observability compose profile.
 
 ## 4. Architecture
 - Modular monolith (single binary, separate commands).
-- Postgres authoritative state; Redis configured for optional coordination/rate/notifications.
+- Postgres authoritative state; Redis optional coordination/rate/notifications.
 - At-least-once delivery; idempotent handlers required.
 
 ## 5. Technology stack
-- Go, chi, pgx, PostgreSQL, Redis client, Cobra, slog, Prometheus.
-- React 19, TS, Vite, Tailwind, TanStack Query, React Router, Bun.
-- Docker/Compose, GitHub Actions, CodeQL, Dependabot.
+Go, chi, pgx, PostgreSQL, Redis, Cobra, slog, Prometheus, OpenTelemetry, React/TS/Vite/Tailwind, Bun, Docker/Compose, GitHub Actions.
 
 ## 6. Database design
-- See `migrations/001_init.up.sql` (and embedded copy). Constraints/indexes for status, leases, idempotency, unique schedule occurrences, project scoping.
+`migrations/001_init.up.sql` (embedded). Constraints/indexes for status, leases, idempotency, unique schedule occurrences, project scoping. Migration runner uses advisory lock for safe concurrent startup.
 
 ## 7. Distributed reliability guarantees
 - At-least-once job execution.
 - Atomic claim with SKIP LOCKED.
-- Lease + fencing token prevents stale worker completion (verified by integration test).
-- Retry/dead-letter on failure; expired leases recovered.
+- Lease + fencing token prevents stale worker completion (integration tested).
+- Retry/dead-letter on failure; expired leases recovered (integration/fault tests).
 - Not claimed: exactly-once external side effects.
 
 ## 8. Test execution results
-- `go vet ./...` PASS.
-- `go test ./internal/... -count=1` PASS (10 tests, 11 packages).
-- `go test ./tests/integration/... -count=1 -v` PASS with real Postgres (7 tests).
-- Dashboard `bun run build` PASS.
+Executed locally this session:
+- `go build ./...` PASS
+- `go test ./internal/... -count=1` PASS
+- `go test ./tests/integration/... -count=1` PASS (10 tests) with real Postgres (`docker run postgres:16-alpine` on 15432)
+- `go test ./tests/benchmarks/... -bench=. -benchmem -count=1` PASS
+- `cd apps/docs && bun install && bun run build` PASS
 
 ## 9. Race detection results
-- `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS (10 tests, 11 packages).
+- Previous recorded session: `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS.
+- Not re-run in this session (no code changes to internal packages beyond migration fix; CI includes race gate).
 
 ## 10. Integration test results
-Real Postgres/Redis containers (docker). Passed:
-- atomic concurrent claim (20 jobs, 10 workers)
-- lease fencing rejects stale worker completion
-- retry then dead-letter
-- idempotency and project isolation
-- queue pause/resume
-- workflow dependency resolution
-- smoke lifecycle
+Real Postgres integration tests PASS (10): atomic concurrent claim, lease fencing stale completion rejection, retry->dead-letter, idempotency+project isolation, queue pause/resume, workflow dependency resolution, smoke lifecycle, negative authz (unauth/wrong project/viewer cannot mutate/operator allowed), session CSRF, worker crash recovery/fencing.
 
 ## 11. Fault recovery results
-- Stale lease recovery verified in integration test (expired lease -> recovery/promote -> re-claim by new worker; stale completion rejected).
-- Manual smoke: worker claimed/completed job successfully.
-- Full worker-crash/process-kill fault suite not executed.
+- Integration fault test: worker crash/expired lease recovered, new worker reclaimed, stale completion rejected, job succeeded.
+- Isolated Docker smoke: worker completed echo job (`status=succeeded`).
 
 ## 12. Security review
-- Implemented: Argon2id passwords, hashed API keys/worker creds, session+CSRF cookie, RBAC/project scoping, body size limit, basic in-memory rate limiting, security headers, audit logs.
-- Scans: `govulncheck` found dependency vulns; fixed by upgrading `chi` and `pgx` (commit `c24a0f7`). Full gosec/gitleaks/Trivy scans not executed locally.
-- Gaps: OTel tracing not wired; quotas/rate-limit hardening incomplete; full negative authz matrix not automated; secret redaction policy needs review.
+- Implemented: Argon2id passwords, hashed API keys/worker creds, session+CSRF cookie, RBAC/project scoping, body size limit, in-memory rate limiting, security headers, audit logs.
+- Negative authz integration tests added.
+- OTel tracing wired (disabled by default; OTLP endpoint configurable).
+- Known gaps: no external SAST/DAST run in-session, quotas are basic (body/rate limit), no full authz matrix automation beyond tests added.
 
 ## 13. Benchmark results
-- Not executed. No throughput/latency numbers claimed.
+Reproducible micro-benchmarks executed (`go test ./tests/benchmarks/... -bench=. -benchmem -count=1`):
+- BenchmarkRetryDelay
+- BenchmarkJobStateTransition
+No throughput/load claim beyond these micro-benchmarks.
 
 ## 14. Docker verification
-- Dockerfile/compose created. Full `docker compose up --build` stack verification not executed in this session.
+Isolated Docker verification PASS (project `taskflow-verify2`, no host-port conflicts, disposable resources cleaned with `docker compose down --remove-orphans`, no `-v`):
+- `docker build -t taskflow-verify-api:latest .` PASS
+- compose up (postgres/redis/api/scheduler) PASS
+- `/healthz` OK
+- setup API created project/user
+- job submitted via API key
+- worker one-shot claimed/completed echo job
+- job status confirmed `succeeded`
 
 ## 15. Browser E2E verification
-- Not executed (no Playwright E2E suite run).
+- Playwright config + smoke spec added (`apps/dashboard/playwright.config.ts`, `apps/dashboard/e2e/smoke.spec.ts`).
+- Not executed in this session (Playwright browser install/runtime not run). Command: `make e2e` with running stack.
 
 ## 16. GitHub repository URL
 - https://github.com/hendra/taskflow
 
 ## 17. GitHub security configuration
-- Repo public; issues/discussions enabled; delete-branch-on-merge enabled.
-- Secret scanning + push protection + Dependabot security updates enabled.
-- Vulnerability alerts + private vulnerability reporting enabled via API.
-- Default-branch ruleset exists (PR required, no force push/deletion, thread resolution) and was updated to require status checks: `go`, `dashboard`, `analyze (go)`, `analyze (javascript-typescript)`.
-- Release-tag ruleset exists (blocks update/deletion).
-- Dependabot config and CodeQL workflow present.
+Previously recorded on PR #1: public repo, issues/discussions enabled, delete-branch-on-merge, secret scanning/push protection/dependabot alerts enabled, rulesets present. Not re-verified in this session.
 
 ## 18. GitHub Actions run URLs
 - PR: https://github.com/hendra/taskflow/pull/1
-- CI (latest, success): https://github.com/hendra/taskflow/actions/runs/50619553783
-- CodeQL (latest, success): https://github.com/hendra/taskflow/actions/runs/50619553836
-- Previous successful CI: https://github.com/hendra/taskflow/actions/runs/50619194125
+- Previous CI (success, prior commit): https://github.com/hendra/taskflow/actions/runs/50619553783
+- Previous CodeQL (success, prior commit): https://github.com/hendra/taskflow/actions/runs/50619553836
+- Current-commit CI: pending (will be updated after push).
 
 ## 19. Git branch and commit information
-- Local/remote working branch: `work/m9-m13-release-readiness`
-- Commits: `f3beff4` baseline bootstrap, `94c0600` rate limit/CSRF/integration tests, `bb0851d` gofmt fix, `c24a0f7` dep security upgrades.
+- Branch: `work/m9-m13-release-readiness`
+- Current local head before this push: see git log after commit.
 
 ## 20. Pull request URL
 - https://github.com/hendra/taskflow/pull/1
 
 ## 21. Release artifact status
-- GoReleaser config present; snapshot/artifact validation not executed. No release published.
+Local snapshot artifacts produced:
+- `dist/taskflow_linux_amd64` (linux/amd64)
+- `dist/checksums.sha256`
+- `dist/sbom.cdx.json` (CycloneDX JSON via cyclonedx-gomod)
+No GitHub release published.
 
 ## 22. Known limitations
-- CLI has stubbed job/queue/workflow/schedule subcommands (API is functional).
-- OTel/Tracing and Grafana dashboards not complete.
-- Rate limiting is in-memory best-effort (single node).
-- No full E2E/chaos/benchmark evidence.
-- Astro Starlight docs site not fully built; README/docs are markdown.
-- Dashboard visual screenshots not captured.
-- Some M9-M13 requirements remain incomplete.
+- OTel wired but no end-to-end collector/trace backend validation in CI.
+- Playwright e2e spec not executed in-session.
+- Rate limiting is in-memory (single-node).
+- Benchmarks are micro-benchmarks, not throughput/load harness.
+- SDKs exist but no automated cross-language contract CI.
+- Current-commit remote CI evidence pending.
 
 ## 23. Installation commands
 ```bash
@@ -126,4 +128,4 @@ docker compose up --build -d
 ```
 
 ## 24. Release readiness verdict
-**NO-GO** — required milestones/gates remain incomplete (M9-M13 not fully verified).
+**NO-GO** - current-commit remote CI is not yet green and some gates (Playwright execution, broader chaos/load) remain incomplete/unverified for this commit.

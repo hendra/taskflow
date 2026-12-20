@@ -62,6 +62,11 @@ func serveCmd() *cobra.Command {
 		logger := newLogger(cfg)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		tracing, err := observability.SetupTracing(ctx, cfg.Observability.ServiceName, cfg.Observability.OTLPEndpoint, cfg.Observability.OTELEnabled, logger)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = tracing.Shutdown(context.Background()) }()
 		db, err := database.Connect(ctx, cfg.Database.URL, cfg.Database.MaxConns, cfg.Database.MinConns)
 		if err != nil {
 			return err
@@ -80,7 +85,7 @@ func serveCmd() *cobra.Command {
 			defer cancel()
 			_ = httpSrv.Shutdown(shutdownCtx)
 		}()
-		logger.Info("taskflow server starting", "addr", cfg.HTTPAddr, "version", config.Version)
+		logger.Info("taskflow server starting", "addr", cfg.HTTPAddr, "version", config.Version, "otel_enabled", cfg.Observability.OTELEnabled)
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			return err
 		}
@@ -144,6 +149,11 @@ func schedulerCmd() *cobra.Command {
 		logger := newLogger(cfg)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		tracing, err := observability.SetupTracing(ctx, cfg.Observability.ServiceName+"-scheduler", cfg.Observability.OTLPEndpoint, cfg.Observability.OTELEnabled, logger)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = tracing.Shutdown(context.Background()) }()
 		db, err := database.Connect(ctx, cfg.Database.URL, cfg.Database.MaxConns, cfg.Database.MinConns)
 		if err != nil {
 			return err
@@ -169,6 +179,11 @@ func workerCmd() *cobra.Command {
 		logger := newLogger(cfg)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		tracing, err := observability.SetupTracing(ctx, cfg.Observability.ServiceName+"-worker", cfg.Observability.OTLPEndpoint, cfg.Observability.OTELEnabled, logger)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = tracing.Shutdown(context.Background()) }()
 		db, err := database.Connect(ctx, cfg.Database.URL, cfg.Database.MaxConns, cfg.Database.MinConns)
 		if err != nil {
 			return err

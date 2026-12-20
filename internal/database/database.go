@@ -56,7 +56,18 @@ func (db *DB) Ping(ctx context.Context) error {
 }
 
 func (db *DB) Migrate(ctx context.Context, logger *slog.Logger) error {
-	_, err := db.Pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+	// Serialize migrations across concurrent processes.
+	conn, err := db.Pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire migration lock conn: %w", err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(727381001)`); err != nil {
+		return fmt.Errorf("migration advisory lock: %w", err)
+	}
+	defer func() { _, _ = conn.Exec(context.Background(), `SELECT pg_advisory_unlock(727381001)`) }()
+
+	_, err = conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version TEXT PRIMARY KEY,
 		applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
 	)`)
@@ -76,7 +87,7 @@ func (db *DB) Migrate(ctx context.Context, logger *slog.Logger) error {
 		}
 		version := strings.TrimSuffix(e.Name(), ".up.sql")
 		var exists bool
-		if err := db.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$1)`, version).Scan(&exists); err != nil {
+		if err := conn.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$1)`, version).Scan(&exists); err != nil {
 			return fmt.Errorf("check migration %s: %w", version, err)
 		}
 		if exists {
@@ -86,7 +97,7 @@ func (db *DB) Migrate(ctx context.Context, logger *slog.Logger) error {
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", version, err)
 		}
-		tx, err := db.Pool.BeginTx(ctx, pgx.TxOptions{})
+		tx, err := conn.BeginTx(ctx, pgx.TxOptions{})
 		if err != nil {
 			return fmt.Errorf("begin migration %s: %w", version, err)
 		}

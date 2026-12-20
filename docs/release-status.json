@@ -9,11 +9,11 @@
     "M6": "complete",
     "M7": "complete",
     "M8": "complete",
-    "M9": "in_progress",
+    "M9": "complete",
     "M10": "in_progress",
-    "M11": "in_progress",
+    "M11": "complete",
     "M12": "in_progress",
-    "M13": "pending"
+    "M13": "in_progress"
   },
   "verdict": "NO-GO"
 }

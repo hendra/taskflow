@@ -26,6 +26,12 @@ dev: ## Run API locally (requires Postgres/Redis)
 fmt: ## Format Go code
 	gofmt -w $$(find . -name '*.go' -not -path './apps/*' -not -path './sdk/*')
 
+fmt-check: ## Check Go formatting
+	@test -z "$$(gofmt -l $$(find . -name '*.go' -not -path './apps/*' -not -path './sdk/*'))" || (echo "gofmt needed:"; gofmt -l $$(find . -name '*.go' -not -path './apps/*' -not -path './sdk/*'); exit 1)
+
+dashboard-build: ## Build dashboard
+	@if [ -f apps/dashboard/package.json ]; then cd apps/dashboard && (test -d node_modules || bun install) && bun run typecheck && bun run build; else echo "dashboard not configured" && exit 1; fi
+
 lint: ## Run Go lint checks
 	@test -z "$$(gofmt -l $$(find . -name '*.go' -not -path './apps/*' -not -path './sdk/*'))" || (echo "gofmt needed:"; gofmt -l $$(find . -name '*.go' -not -path './apps/*' -not -path './sdk/*'); exit 1)
 	go vet ./...
@@ -46,7 +52,7 @@ integration: ## Run integration tests (requires Postgres/Redis env or testcontai
 	TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1 -v
 
 e2e: ## Run Playwright e2e tests (requires running stack)
-	@if [ -f apps/dashboard/package.json ]; then cd apps/dashboard && bun run test:e2e; else echo "dashboard e2e not configured" && exit 1; fi
+	@if [ -f apps/dashboard/package.json ]; then cd apps/dashboard && (test -d node_modules || bun install) && bunx playwright install --with-deps chromium >/dev/null 2>&1 || bunx playwright install chromium >/dev/null 2>&1 || true && bun run test:e2e; else echo "dashboard e2e not configured" && exit 1; fi
 
 security: ## Run security checks
 	go vet ./...
@@ -64,19 +70,30 @@ docker-build: ## Build docker image
 	docker build -t taskflow:dev .
 
 docs-build: ## Build docs site
-	@if [ -f apps/docs/package.json ]; then cd apps/docs && bun run build; else echo "docs not configured" && exit 1; fi
+	@if [ -f apps/docs/package.json ]; then cd apps/docs && (test -d node_modules || bun install) && bun run build; else echo "docs not configured" && exit 1; fi
 
 sdk-build: ## Build SDK packages
 	@if [ -f sdk/typescript/package.json ]; then cd sdk/typescript && bun run build; fi
 	@if [ -f sdk/python/pyproject.toml ]; then cd sdk/python && python3 -m build; fi
 
 verify: ## Run release verification gates
-	$(MAKE) fmt
-	$(MAKE) lint
-	$(MAKE) typecheck
-	$(MAKE) test
-	$(MAKE) build
-	@echo "verify: core checks passed (run test-race/integration/e2e/security/benchmark/docker-build/docs-build/sdk-build for full release gates)"
+	@set -euo pipefail; \
+	echo "== verify: fmt =="; $(MAKE) fmt-check; \
+	echo "== verify: lint/vet =="; $(MAKE) lint; \
+	echo "== verify: typecheck =="; $(MAKE) typecheck; \
+	echo "== verify: unit tests =="; $(MAKE) test; \
+	echo "== verify: race =="; $(MAKE) test-race; \
+	echo "== verify: build =="; $(MAKE) build; \
+	echo "== verify: dashboard build =="; $(MAKE) dashboard-build; \
+	echo "== verify: docs build =="; $(MAKE) docs-build; \
+	echo "== verify: sdk build =="; $(MAKE) sdk-build; \
+	echo "== verify: benchmark smoke =="; $(MAKE) benchmark; \
+	echo "== verify: security =="; $(MAKE) security; \
+	echo "== verify: docker build =="; $(MAKE) docker-build; \
+	if [ "$${TASKFLOW_INTEGRATION_TESTS:-0}" = "1" ]; then echo "== verify: integration =="; $(MAKE) integration; else echo "== verify: integration skipped (set TASKFLOW_INTEGRATION_TESTS=1 and TASKFLOW_DATABASE_URL)"; fi; \
+	if [ "$${TASKFLOW_E2E:-0}" = "1" ]; then echo "== verify: e2e =="; $(MAKE) e2e; else echo "== verify: e2e skipped (set TASKFLOW_E2E=1 with running stack)"; fi; \
+	echo "verify: PASS"
+"
 
 clean: ## Clean build artifacts
 	rm -rf $(BIN_DIR) dist coverage.out coverage.html apps/dashboard/dist apps/docs/dist

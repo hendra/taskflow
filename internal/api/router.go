@@ -6,16 +6,17 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 func (s *Server) Router() http.Handler {
 	loginLimiter := newRateLimiter(20, time.Minute)
 	apiLimiter := newRateLimiter(300, time.Minute)
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP)
-	r.Use(middleware.Recoverer)
+	r.Use(chiMiddleware.RealIP)
+	r.Use(chiMiddleware.Recoverer)
 	r.Use(s.requestIDMiddleware)
 	r.Use(s.bodyLimitMiddleware)
 	r.Use(s.loggingMiddleware)
@@ -118,7 +119,7 @@ func (s *Server) Router() http.Handler {
 		})
 	}
 
-	return r
+	return otelhttp.NewHandler(r, "taskflow.http")
 }
 
 func (s *Server) requestIDMiddleware(next http.Handler) http.Handler {
@@ -139,7 +140,7 @@ func withRequestID(ctx context.Context, rid string) context.Context {
 func (s *Server) loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		ww := chiMiddleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		next.ServeHTTP(ww, r)
 		s.logger.Info("http_request",
 			"method", r.Method,
@@ -159,7 +160,7 @@ func (s *Server) metricsMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		start := time.Now()
-		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		ww := chiMiddleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		next.ServeHTTP(ww, r)
 		route := r.URL.Path
 		status := http.StatusText(ww.Status())
