@@ -118,12 +118,15 @@ Previously recorded on PR #1: public repo, issues/discussions enabled, delete-br
 - Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50630396980 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
 - Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50630392714 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
 - Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50630396841 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
+- Latest docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50632125274 (sha 23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c)
+- Latest docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50632120092 (sha 23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c)
+- Latest docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50632125314 (sha 23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c)
 
 ## 19. Git branch and commit information
 - Branch: `work/m9-m13-release-readiness`
 - Latest verified code commit SHA (local gates + remote CI green): `a4d87bdd5d915c0c073d612e274eafaabddcbaf7`
 - Prior verified code commit SHA (local gates + remote CI green): `406a3d2fb9bc32f78cbedf644276a1c53be71aa8`
-- Latest docs commit SHA recorded before this update: `6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496` (remote CI/CodeQL green)
+- Latest docs commit SHA recorded before this update: `23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c` (remote CI/CodeQL green)
 
 ## 20. Pull request URL
 - https://github.com/hendra/taskflow/pull/1
