@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main, work/m0-foundation]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: go
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: taskflow
+          POSTGRES_USER: taskflow
+          POSTGRES_PASSWORD: taskflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U taskflow -d taskflow"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Go fmt check
+        run: test -z "$(gofmt -l $(find . -name '*.go' -not -path './apps/*' -not -path './sdk/*'))"
+      - name: Go vet
+        run: go vet ./...
+      - name: Go test
+        run: go test ./... -count=1
+      - name: Go race
+        run: CGO_ENABLED=1 go test -race ./internal/... -count=1
+      - name: Build
+        run: go build ./...
+
+  dashboard:
+    name: dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: oven-sh/setup-bun@735343b667d3e6f658f44d0eca948eb6282f2b76 # v2.0.2
+      - name: Install
+        working-directory: apps/dashboard
+        run: bun install
+      - name: Typecheck
+        working-directory: apps/dashboard
+        run: bun run typecheck
+      - name: Build
+        working-directory: apps/dashboard
+        run: bun run build
