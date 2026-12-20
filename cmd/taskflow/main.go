@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -312,59 +314,295 @@ func initCmd() *cobra.Command {
 	}}
 }
 
+func apiBase(cmd *cobra.Command) (string, string, string, bool, error) {
+	server, _ := cmd.Flags().GetString("server")
+	if server == "" {
+		server = os.Getenv("TASKFLOW_API_URL")
+	}
+	if server == "" {
+		server = "http://localhost:8080"
+	}
+	key, _ := cmd.Flags().GetString("api-key")
+	if key == "" {
+		key = os.Getenv("TASKFLOW_API_KEY")
+	}
+	project, _ := cmd.Flags().GetString("project")
+	if project == "" {
+		project = os.Getenv("TASKFLOW_PROJECT_ID")
+	}
+	jsonOut, _ := cmd.Flags().GetBool("json")
+	if project == "" {
+		return "", "", "", false, fmt.Errorf("--project or TASKFLOW_PROJECT_ID is required")
+	}
+	return server, key, project, jsonOut, nil
+}
+
+func apiRequest(method, url, key string, body any) (map[string]any, error) {
+	var rdr io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		rdr = bytes.NewReader(b)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, method, url, rdr)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	var out map[string]any
+	if len(b) > 0 {
+		_ = json.Unmarshal(b, &out)
+	}
+	if res.StatusCode >= 300 {
+		if out != nil {
+			if e, ok := out["error"].(map[string]any); ok {
+				return nil, fmt.Errorf("%v", e["message"])
+			}
+		}
+		return nil, fmt.Errorf("http %d: %s", res.StatusCode, string(b))
+	}
+	if out == nil {
+		out = map[string]any{"raw": string(b)}
+	}
+	return out, nil
+}
+
+func printResult(out map[string]any, jsonOut bool) error {
+	if jsonOut {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(out)
+	}
+	b, _ := json.MarshalIndent(out, "", "  ")
+	fmt.Println(string(b))
+	return nil
+}
+
+func addAPIFlags(cmd *cobra.Command) {
+	cmd.Flags().String("server", "", "TaskFlow API URL (or TASKFLOW_API_URL)")
+	cmd.Flags().String("api-key", "", "API key (or TASKFLOW_API_KEY)")
+	cmd.Flags().String("project", "", "Project ID (or TASKFLOW_PROJECT_ID)")
+	cmd.Flags().Bool("json", false, "JSON output")
+}
+
 func jobCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "job", Short: "Job commands (use API via curl in this minimal CLI)"}
-	cmd.AddCommand(&cobra.Command{Use: "list", Short: "List jobs (placeholder - use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: GET /api/v1/projects/{projectID}/jobs")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "inspect", Short: "Inspect job (placeholder - use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: GET /api/v1/projects/{projectID}/jobs/{id}")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "submit", Short: "Submit job (placeholder - use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: POST /api/v1/projects/{projectID}/jobs")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "retry", Short: "Retry job (placeholder - use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: POST /api/v1/projects/{projectID}/jobs/{id}/retry")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "cancel", Short: "Cancel job (placeholder - use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: POST /api/v1/projects/{projectID}/jobs/{id}/cancel")
-	}})
+	cmd := &cobra.Command{Use: "job", Short: "Job commands"}
+	list := &cobra.Command{Use: "list", Short: "List jobs", RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("GET", server+"/api/v1/projects/"+project+"/jobs", key, nil)
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(list)
+	cmd.AddCommand(list)
+
+	inspect := &cobra.Command{Use: "inspect <job-id>", Short: "Inspect a job", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("GET", server+"/api/v1/projects/"+project+"/jobs/"+args[0], key, nil)
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(inspect)
+	cmd.AddCommand(inspect)
+
+	submit := &cobra.Command{Use: "submit", Short: "Submit a job", RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		typ, _ := cmd.Flags().GetString("type")
+		queue, _ := cmd.Flags().GetString("queue")
+		payload, _ := cmd.Flags().GetString("payload")
+		if typ == "" {
+			return fmt.Errorf("--type is required")
+		}
+		body := map[string]any{"type": typ, "queue": queue, "payload": json.RawMessage(payload)}
+		out, err := apiRequest("POST", server+"/api/v1/projects/"+project+"/jobs", key, body)
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(submit)
+	submit.Flags().String("type", "", "Job type")
+	submit.Flags().String("queue", "default", "Queue name")
+	submit.Flags().String("payload", "{}", "JSON payload")
+	cmd.AddCommand(submit)
+
+	retry := &cobra.Command{Use: "retry <job-id>", Short: "Retry a job", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("POST", server+"/api/v1/projects/"+project+"/jobs/"+args[0]+"/retry", key, map[string]any{})
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(retry)
+	cmd.AddCommand(retry)
+
+	cancel := &cobra.Command{Use: "cancel <job-id>", Short: "Cancel a job", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("POST", server+"/api/v1/projects/"+project+"/jobs/"+args[0]+"/cancel", key, map[string]any{})
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(cancel)
+	cmd.AddCommand(cancel)
 	return cmd
 }
 
 func queueCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "queue", Short: "Queue commands"}
-	cmd.AddCommand(&cobra.Command{Use: "list", Short: "List queues (use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: GET /api/v1/projects/{projectID}/queues")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "pause", Short: "Pause queue (use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: POST /api/v1/projects/{projectID}/queues/{id}/pause")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "resume", Short: "Resume queue (use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: POST /api/v1/projects/{projectID}/queues/{id}/resume")
-	}})
+	list := &cobra.Command{Use: "list", Short: "List queues", RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("GET", server+"/api/v1/projects/"+project+"/queues", key, nil)
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(list)
+	cmd.AddCommand(list)
+	pause := &cobra.Command{Use: "pause <queue-id>", Short: "Pause queue", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("POST", server+"/api/v1/projects/"+project+"/queues/"+args[0]+"/pause", key, map[string]any{})
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(pause)
+	cmd.AddCommand(pause)
+	resume := &cobra.Command{Use: "resume <queue-id>", Short: "Resume queue", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("POST", server+"/api/v1/projects/"+project+"/queues/"+args[0]+"/resume", key, map[string]any{})
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(resume)
+	cmd.AddCommand(resume)
 	return cmd
 }
 
 func workflowCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "workflow", Short: "Workflow commands"}
-	cmd.AddCommand(&cobra.Command{Use: "list", Short: "List workflows (use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: GET /api/v1/projects/{projectID}/workflows")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "run", Short: "Run workflow (use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: POST /api/v1/projects/{projectID}/workflows/{id}/run")
-	}})
+	list := &cobra.Command{Use: "list", Short: "List workflows", RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("GET", server+"/api/v1/projects/"+project+"/workflows", key, nil)
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(list)
+	cmd.AddCommand(list)
+	run := &cobra.Command{Use: "run <workflow-id>", Short: "Run workflow", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("POST", server+"/api/v1/projects/"+project+"/workflows/"+args[0]+"/run", key, map[string]any{"input": map[string]any{}})
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(run)
+	cmd.AddCommand(run)
 	return cmd
 }
 
 func scheduleCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "schedule", Short: "Schedule commands"}
-	cmd.AddCommand(&cobra.Command{Use: "list", Short: "List schedules (use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: GET /api/v1/projects/{projectID}/schedules")
-	}})
-	cmd.AddCommand(&cobra.Command{Use: "create", Short: "Create schedule (use API)", Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("Use the API: POST /api/v1/projects/{projectID}/schedules")
-	}})
+	list := &cobra.Command{Use: "list", Short: "List schedules", RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		out, err := apiRequest("GET", server+"/api/v1/projects/"+project+"/schedules", key, nil)
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(list)
+	cmd.AddCommand(list)
+	create := &cobra.Command{Use: "create", Short: "Create schedule", RunE: func(cmd *cobra.Command, args []string) error {
+		server, key, project, jsonOut, err := apiBase(cmd)
+		if err != nil {
+			return err
+		}
+		name, _ := cmd.Flags().GetString("name")
+		typ, _ := cmd.Flags().GetString("type")
+		cron, _ := cmd.Flags().GetString("cron")
+		tz, _ := cmd.Flags().GetString("timezone")
+		queue, _ := cmd.Flags().GetString("queue")
+		payload, _ := cmd.Flags().GetString("payload")
+		if name == "" || typ == "" || cron == "" {
+			return fmt.Errorf("--name, --type, --cron are required")
+		}
+		body := map[string]any{"name": name, "job_type": typ, "cron_expr": cron, "timezone": tz, "queue_name": queue, "payload": json.RawMessage(payload)}
+		out, err := apiRequest("POST", server+"/api/v1/projects/"+project+"/schedules", key, body)
+		if err != nil {
+			return err
+		}
+		return printResult(out, jsonOut)
+	}}
+	addAPIFlags(create)
+	create.Flags().String("name", "", "Name")
+	create.Flags().String("type", "", "Job type")
+	create.Flags().String("cron", "", "Cron expr")
+	create.Flags().String("timezone", "UTC", "Timezone")
+	create.Flags().String("queue", "default", "Queue")
+	create.Flags().String("payload", "{}", "JSON payload")
+	cmd.AddCommand(create)
 	return cmd
 }
 
