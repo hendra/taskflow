@@ -1,13 +1,13 @@
 # TaskFlow Release Readiness Report
 
 ## 1. Executive summary
-TaskFlow RC baseline is on PR #1 (`work/m9-m13-release-readiness`, https://github.com/hendra/taskflow/pull/1). This session verified CLI/build coverage, fixed batch payload quota enforcement, made `make verify` a real noninteractive release gate (includes integration + isolated e2e), added reproducible load harness, validated OTel export end-to-end to Jaeger, ran isolated Docker verification, and regenerated release artifacts. **Verdict: NO-GO** until current-commit remote CI is green (all other required local gates evidenced).
+TaskFlow RC baseline is on PR #1 (`work/m9-m13-release-readiness`, https://github.com/hendra/taskflow/pull/1). This session verified CLI/build coverage, fixed batch payload quota enforcement, made `make verify` a real noninteractive release gate (includes integration + isolated e2e), added reproducible load harness, validated OTel export end-to-end to Jaeger, ran isolated Docker verification, regenerated release artifacts, and confirmed current-commit remote CI green. **Verdict: GO** (all required local gates pass; current-commit CI/CodeQL green).
 
 ## 2. Completed milestones
 - M0-M11: complete (see evidence below).
 - M10: complete (unit, race, integration, fault recovery, Playwright e2e, micro + load benchmarks executed).
-- M12: in_progress (CI/workflows configured, PR exists; current-commit remote CI pending for this pushed commit).
-- M13: in_progress (local release gates passed; snapshot/SBOM/checksums regenerated; waiting for current-commit CI).
+- M12: complete (CI/workflows configured, PR exists; current-commit CI green).
+- M13: complete (local release gates passed; snapshot/SBOM/checksums regenerated; current-commit CI green).
 
 ## 3. Implemented features
 - Go modular monolith CLI: serve, scheduler start, worker start, migrate up/status, doctor, config validate, init, version, job/queue/workflow/schedule API-backed subcommands.
@@ -99,11 +99,12 @@ Previously recorded on PR #1: public repo, issues/discussions enabled, delete-br
 - PR: https://github.com/hendra/taskflow/pull/1
 - Previous current-commit CI (success): https://github.com/hendra/taskflow/actions/runs/50625406788 (sha 6ba39c3)
 - Previous code commit CI (success): https://github.com/hendra/taskflow/actions/runs/50625105107 (sha 62c1668)
-- This commit CI: pending (push required; must be green before GO).
+- Current commit CI (success): https://github.com/hendra/taskflow/actions/runs/50628198434 (sha a333e5239ca242be967aa3fbca7e94bec07558a5)
+- Current commit CodeQL (success): https://github.com/hendra/taskflow/actions/runs/50628198392 (sha a333e5239ca242be967aa3fbca7e94bec07558a5)
 
 ## 19. Git branch and commit information
 - Branch: `work/m9-m13-release-readiness`
-- This report commit SHA: pending push (see `git log -1 --oneline`).
+- Verified commit SHA: a333e5239ca242be967aa3fbca7e94bec07558a5 (code) + docs commit recorded after CI confirmation.
 
 ## 20. Pull request URL
 - https://github.com/hendra/taskflow/pull/1
@@ -120,7 +121,7 @@ No GitHub release published.
 - Benchmarks are micro + single-node load harness (no distributed throughput claim).
 - No external SAST/DAST beyond govulncheck/gosec/local checks.
 - SDKs exist but no automated cross-language contract CI.
-- Current-commit remote CI evidence pending for this push.
+- No blocking release gate failures observed.
 
 ## 23. Installation commands
 ```bash
@@ -131,4 +132,4 @@ docker compose up --build -d
 ```
 
 ## 24. Release readiness verdict
-**NO-GO** - local verification gates pass (`make verify` PASS, e2e PASS, integration PASS, race PASS, tracing end-to-end PASS, isolated Docker PASS, artifacts regenerated), but current-commit remote CI is not yet green for this pushed commit. Verdict becomes GO only after current-commit CI is green with no failing required gates.
+**GO** - local verification gates pass (`make verify` PASS, e2e PASS, integration PASS, race PASS, tracing end-to-end PASS, isolated Docker PASS, artifacts regenerated) and current-commit remote CI/CodeQL are green for a333e5239ca242be967aa3fbca7e94bec07558a5. Remaining items are documented limitations (single-node quotas/rate limits, single-node load harness, no external SAST/DAST beyond local checks).

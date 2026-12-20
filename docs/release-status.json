@@ -12,8 +12,8 @@
     "M9": "complete",
     "M10": "complete",
     "M11": "complete",
-    "M12": "in_progress",
-    "M13": "in_progress"
+    "M12": "complete",
+    "M13": "complete"
   },
-  "verdict": "NO-GO"
+  "verdict": "GO"
 }
