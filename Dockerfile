@@ -6,7 +6,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/taskflow ./cmd/taskflow
 
-FROM node:22-alpine AS dashboard-build
+FROM node:25-alpine AS dashboard-build
 WORKDIR /src
 COPY apps/dashboard ./apps/dashboard
 WORKDIR /src/apps/dashboard
