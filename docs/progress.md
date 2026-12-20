@@ -18,7 +18,7 @@
 - M9 Security/observability: complete (baseline) - argon2, hashed creds, RBAC checks, CSRF, body limits, in-memory rate limiting, security headers, audit logs, Prom metrics, structured logs, OTel tracing wiring (optional OTLP), negative authz tests.
 - M10 Testing/performance: in_progress - unit/race/integration/fault/benchmark evidence; Playwright e2e spec added but not executed in-session.
 - M11 Documentation: complete - README/SECURITY/CONTRIBUTING/ADR/threat model, OpenAPI spec (`docs/openapi.yaml`), Starlight docs site (`apps/docs`) builds.
-- M12 GitHub setup/CI: in_progress - CI updated (includes integration tests + docs build); PR exists; current-commit remote CI pending.
+- M12 GitHub setup/CI: complete - CI updated (includes integration tests + docs build); PR exists; current-commit CI green (run 50625105107, sha 62c1668).
 - M13 Release readiness: in_progress - isolated Docker verification passed; snapshot binary/checksums/SBOM produced; verdict NO-GO until current-commit remote CI green and remaining gates evidenced.
 
 ## Verification evidence (this session)
@@ -31,10 +31,11 @@
 - Release snapshot artifacts: `dist/taskflow_linux_amd64`, `dist/checksums.sha256`, `dist/sbom.cdx.json`.
 
 ## Exact next task
-1. Commit these changes and push to `origin/work/m9-m13-release-readiness` (PR #1).
-2. Confirm current-commit remote CI is green (GitHub Actions run URL) and update report/status with that evidence.
-3. Run Playwright E2E against a disposable running stack (`make e2e` / TASKFLOW_E2E=1) and capture evidence; if blocked, record factual blocker.
-4. Re-run/record full `make verify` (including race + security + docker build) with bounded logs and update release-status/report to GO only if all gates pass.
+1. Run Playwright E2E against a disposable running stack (`make e2e` / TASKFLOW_E2E=1) and capture evidence; if blocked, record factual blocker.
+2. Re-run/record full `make verify` (including race + security + docker build) with bounded logs and update release-status/report.
+3. Add throughput/load benchmark harness and capture reproducible results.
+4. Validate OTel trace export end-to-end (collector/backend) and capture evidence.
+5. When all original gates pass with current-commit remote CI green, update verdict to GO.
 
 ## Known gaps / blockers
 - Playwright E2E not executed in-session.

@@ -6,7 +6,7 @@ TaskFlow has working RC baseline on PR #1 (`work/m9-m13-release-readiness`). Thi
 ## 2. Completed milestones
 - M0-M9, M11: complete (baseline/this session evidence).
 - M10: in_progress (unit/race/integration/fault/benchmarks pass; Playwright e2e spec added but not executed here).
-- M12: in_progress (CI/workflows present and updated; current-commit remote CI pending).
+- M12: complete (CI/workflows updated; current-commit CI green: https://github.com/hendra/taskflow/actions/runs/50625105107 @ 62c1668).
 - M13: in_progress (isolated Docker verification + snapshot/checksums/SBOM produced; verdict not GO).
 
 ## 3. Implemented features
@@ -93,9 +93,9 @@ Previously recorded on PR #1: public repo, issues/discussions enabled, delete-br
 
 ## 18. GitHub Actions run URLs
 - PR: https://github.com/hendra/taskflow/pull/1
-- Previous CI (success, prior commit): https://github.com/hendra/taskflow/actions/runs/50619553783
-- Previous CodeQL (success, prior commit): https://github.com/hendra/taskflow/actions/runs/50619553836
-- Current-commit CI: pending (will be updated after push).
+- Current-commit CI (success): https://github.com/hendra/taskflow/actions/runs/50625105107 (sha 62c1668245b9b2208363df9500ddd30083e52754)
+- Previous CI (success): https://github.com/hendra/taskflow/actions/runs/50619553783
+- Previous CodeQL (success): https://github.com/hendra/taskflow/actions/runs/50619553836
 
 ## 19. Git branch and commit information
 - Branch: `work/m9-m13-release-readiness`
@@ -128,4 +128,4 @@ docker compose up --build -d
 ```
 
 ## 24. Release readiness verdict
-**NO-GO** - current-commit remote CI is not yet green and some gates (Playwright execution, broader chaos/load) remain incomplete/unverified for this commit.
+**NO-GO** - current-commit CI is green for 62c1668, but remaining gates are incomplete/unverified (Playwright E2E not executed in-session, no throughput/load harness, OTel end-to-end backend validation not done).
