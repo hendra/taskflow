@@ -121,6 +121,10 @@ func (s *Server) handleCreateJobsBatch(w http.ResponseWriter, r *http.Request) {
 		if len(item.Payload) == 0 {
 			item.Payload = json.RawMessage(`{}`)
 		}
+		if len(item.Payload) > s.cfg.Limits.MaxJobPayloadBytes {
+			writeErr(w, r, 413, "payload_too_large", "job payload too large")
+			return
+		}
 		runAt := time.Now().UTC()
 		if item.RunAt != nil {
 			runAt = item.RunAt.UTC()

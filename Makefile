@@ -48,11 +48,11 @@ test: ## Run Go unit tests
 test-race: ## Run Go tests with race detector
 	CGO_ENABLED=1 go test -race ./... -count=1
 
-integration: ## Run integration tests (requires Postgres/Redis env or testcontainers)
-	TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1 -v
+integration: ## Run integration tests (uses provided DB env or disposable docker postgres)
+	./scripts/verify-integration.sh
 
-e2e: ## Run Playwright e2e tests (requires running stack)
-	@if [ -f apps/dashboard/package.json ]; then cd apps/dashboard && (test -d node_modules || bun install) && bunx playwright install --with-deps chromium >/dev/null 2>&1 || bunx playwright install chromium >/dev/null 2>&1 || true && bun run test:e2e; else echo "dashboard e2e not configured" && exit 1; fi
+e2e: ## Run Playwright e2e tests (uses provided base URL or isolated docker stack)
+	./scripts/verify-e2e.sh
 
 security: ## Run security checks
 	go vet ./...
@@ -74,15 +74,16 @@ docs-build: ## Build docs site
 
 sdk-build: ## Build SDK packages
 	@if [ -f sdk/typescript/package.json ]; then cd sdk/typescript && bun run build; fi
-	@if [ -f sdk/python/pyproject.toml ]; then cd sdk/python && python3 -m build; fi
+	@if [ -f sdk/python/pyproject.toml ]; then cd sdk/python && python3 -m build 2>/dev/null || (tmp=$$(mktemp -d) && python3 -m venv "$$tmp/venv" && "$$tmp/venv/bin/pip" install -q build && "$$tmp/venv/bin/python" -m build && rm -rf "$$tmp"); fi
 
-verify: ## Run release verification gates
+verify: ## Run release verification gates (real, noninteractive; uses disposable docker resources for integration/e2e when env not provided)
 	@set -euo pipefail; \
 	echo "== verify: fmt =="; $(MAKE) fmt-check; \
 	echo "== verify: lint/vet =="; $(MAKE) lint; \
 	echo "== verify: typecheck =="; $(MAKE) typecheck; \
 	echo "== verify: unit tests =="; $(MAKE) test; \
 	echo "== verify: race =="; $(MAKE) test-race; \
+	echo "== verify: integration (real postgres) =="; $(MAKE) integration; \
 	echo "== verify: build =="; $(MAKE) build; \
 	echo "== verify: dashboard build =="; $(MAKE) dashboard-build; \
 	echo "== verify: docs build =="; $(MAKE) docs-build; \
@@ -90,10 +91,8 @@ verify: ## Run release verification gates
 	echo "== verify: benchmark smoke =="; $(MAKE) benchmark; \
 	echo "== verify: security =="; $(MAKE) security; \
 	echo "== verify: docker build =="; $(MAKE) docker-build; \
-	if [ "$${TASKFLOW_INTEGRATION_TESTS:-0}" = "1" ]; then echo "== verify: integration =="; $(MAKE) integration; else echo "== verify: integration skipped (set TASKFLOW_INTEGRATION_TESTS=1 and TASKFLOW_DATABASE_URL)"; fi; \
-	if [ "$${TASKFLOW_E2E:-0}" = "1" ]; then echo "== verify: e2e =="; $(MAKE) e2e; else echo "== verify: e2e skipped (set TASKFLOW_E2E=1 with running stack)"; fi; \
+	echo "== verify: e2e (isolated stack) =="; $(MAKE) e2e; \
 	echo "verify: PASS"
-"
 
 clean: ## Clean build artifacts
 	rm -rf $(BIN_DIR) dist coverage.out coverage.html apps/dashboard/dist apps/docs/dist

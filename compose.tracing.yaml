@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      TASKFLOW_OTEL_ENABLED: "true"
+      TASKFLOW_OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      TASKFLOW_OTEL_SERVICE_NAME: taskflow-api
+  scheduler:
+    environment:
+      TASKFLOW_OTEL_ENABLED: "true"
+      TASKFLOW_OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      TASKFLOW_OTEL_SERVICE_NAME: taskflow-scheduler

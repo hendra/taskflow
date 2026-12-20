@@ -1,7 +1,7 @@
 # TaskFlow Progress Tracker
 
 ## Current state
-- Milestone: M10/M12/M13 boundary
+- Milestone: M12/M13 release verification
 - Status: in_progress
 - Last updated: 2026-12-20
 
@@ -14,32 +14,34 @@
 - M5 Retry/scheduling: complete - retry policy, dead-letter, cron schedules, occurrence dedupe/missed-run handling.
 - M6 Workflow engine: complete - DAG validation, definitions/runs/steps, dependency progression, cancellation.
 - M7 Dashboard: complete - React/Vite/Tailwind dashboard covering overview/jobs/queues/workers/workflows/schedules/dead-letter/admin.
-- M8 CLI/SDKs: complete - Cobra CLI (API-backed job/queue/workflow/schedule commands verified build/coverage), Go client+worker SDK, TS/Python client SDKs, examples.
-- M9 Security/observability: complete (baseline) - argon2, hashed creds, RBAC checks, CSRF, body limits, in-memory rate limiting, security headers, audit logs, Prom metrics, structured logs, OTel tracing wiring (optional OTLP), negative authz tests.
-- M10 Testing/performance: in_progress - unit/race/integration/fault/benchmark evidence; Playwright e2e spec added but not executed in-session.
+- M8 CLI/SDKs: complete - Cobra CLI (API-backed job/queue/workflow/schedule commands; build verified). Go client+worker SDK, TS/Python client SDKs, examples.
+- M9 Security/observability: complete - argon2, hashed creds, RBAC checks, CSRF, body limits, in-memory rate limiting, security headers, audit logs, Prom metrics, structured logs, OTel tracing wiring (optional OTLP HTTP exporter), Grafana/Prometheus/Jaeger observability compose, negative authz tests, batch payload quota enforcement.
+- M10 Testing/performance: complete - unit/race/integration/fault/benchmark/load harness evidence captured.
 - M11 Documentation: complete - README/SECURITY/CONTRIBUTING/ADR/threat model, OpenAPI spec (`docs/openapi.yaml`), Starlight docs site (`apps/docs`) builds.
-- M12 GitHub setup/CI: complete - CI updated (includes integration tests + docs build); PR exists; current-commit CI green (run 50625105107, sha 62c1668).
-- M13 Release readiness: in_progress - isolated Docker verification passed; snapshot binary/checksums/SBOM produced; verdict NO-GO until current-commit remote CI green and remaining gates evidenced.
+- M12 GitHub setup/CI: in_progress - CI/workflows present, PR #1 exists; waiting for current-commit remote CI to be green.
+- M13 Release readiness: in_progress - full `make verify` PASS, isolated Docker verification PASS, tracing end-to-end PASS, snapshot/SBOM/checksums regenerated; verdict NO-GO until current-commit remote CI green.
 
 ## Verification evidence (this session)
 - `go build ./...` PASS
-- `go test ./internal/... -count=1` PASS
-- `TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1` PASS (10 tests) against real Postgres container (localhost:15432)
-- `go test ./tests/benchmarks/... -bench=. -benchmem -count=1` PASS
-- `cd apps/docs && bun install && bun run build` PASS (Starlight)
-- Isolated Docker verification PASS (project `taskflow-verify2`): health OK, setup OK, job submitted, worker completed echo job, job status `succeeded`; stack cleaned with `docker compose down --remove-orphans` (no `-v`).
-- Release snapshot artifacts: `dist/taskflow_linux_amd64`, `dist/checksums.sha256`, `dist/sbom.cdx.json`.
+- `go test ./... -count=1` PASS (unit)
+- `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS
+- `TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1 -v` PASS (10 tests) via disposable docker postgres (`scripts/verify-integration.sh`)
+- `go test ./tests/benchmarks/... -bench=. -benchmem -count=1` PASS (BenchmarkRetryDelay, BenchmarkJobStateTransition)
+- Load harness (`TestLoadHarness`, real Postgres, 200 jobs): submit 678.01 ops/sec, claim+complete 226.94 ops/sec, total 170.03 ops/sec (reproducible command: `TASKFLOW_BENCH_DATABASE_URL=... go test ./tests/benchmarks/... -run TestLoadHarness -count=1 -v`)
+- Playwright E2E: `2 passed` (health endpoint + dashboard loads) via isolated local stack and also via `make verify` isolated compose e2e.
+- OTel end-to-end: `scripts/verify-tracing.sh` PASS - OTLP HTTP export to Jaeger, service `taskflow-trace-test` visible, 8 traces returned by Jaeger API.
+- Isolated Docker verification PASS (unique project, no `-v` cleanup): healthz OK, setup OK, API key created, job submitted, worker completed echo job, job status `succeeded`.
+- `make verify` PASS (full gates: fmt, lint/vet, typecheck, unit, race, integration real postgres, build, dashboard build, docs build, sdk build, benchmark smoke, govulncheck 0 affecting vulns, docker build, e2e isolated stack).
+- Release snapshot artifacts regenerated: `dist/taskflow_linux_amd64`, `dist/checksums.sha256` (includes binary+SBOM), `dist/sbom.cdx.json` (CycloneDX JSON, cyclonedx-gomod).
 
 ## Exact next task
-1. Run Playwright E2E against a disposable running stack (`make e2e` / TASKFLOW_E2E=1) and capture evidence; if blocked, record factual blocker.
-2. Re-run/record full `make verify` (including race + security + docker build) with bounded logs and update release-status/report.
-3. Add throughput/load benchmark harness and capture reproducible results.
-4. Validate OTel trace export end-to-end (collector/backend) and capture evidence.
-5. When all original gates pass with current-commit remote CI green, update verdict to GO.
+1. Commit verified source changes (not dist/.env) and push to `work/m9-m13-release-readiness` (PR #1).
+2. Watch current-commit remote CI to green; record run URL/SHA in report/status.
+3. If CI green and all gates remain evidenced, set M12/M13 complete and verdict GO in `docs/release-status.json` and `docs/release-readiness-report.md`, commit/push docs update.
+4. If CI fails, fix root cause, re-run local gates, push, repeat.
 
 ## Known gaps / blockers
-- Playwright E2E not executed in-session.
-- Current-commit remote CI not yet run/green (must be checked after push).
-- OTel tracing wired but not validated end-to-end with collector/backend.
-- Benchmarks are micro-benchmarks (no throughput/load harness).
-- Rate limiting/quota enforcement still basic/in-memory.
+- Current-commit remote CI not yet green for this pushed commit (blocking GO).
+- Rate limiting/quota enforcement is in-memory/single-node (documented limitation).
+- Benchmarks are micro + local load harness (not distributed multi-node throughput claim).
+- No external SAST/DAST beyond govulncheck/gosec/local checks.
