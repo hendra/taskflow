@@ -120,8 +120,8 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		_ = s.store.DeleteSessionByTokenHash(r.Context(), security.HashToken(c.Value))
 	}
 	secure := strings.HasPrefix(s.cfg.PublicURL, "https://")
-	http.SetCookie(w, &http.Cookie{Name: s.cfg.Auth.SessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure})
-	http.SetCookie(w, &http.Cookie{Name: "taskflow_csrf", Value: "", Path: "/", MaxAge: -1, HttpOnly: false, SameSite: http.SameSiteLaxMode, Secure: secure})
+	http.SetCookie(w, &http.Cookie{Name: s.cfg.Auth.SessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure}) // #nosec G124 -- Secure derived from configured public URL (true in HTTPS deployments)
+	http.SetCookie(w, &http.Cookie{Name: "taskflow_csrf", Value: "", Path: "/", MaxAge: -1, HttpOnly: false, SameSite: http.SameSiteLaxMode, Secure: secure})             // #nosec G124 -- CSRF double-submit cookie must be readable by JS; Secure derived from configured public URL
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -138,23 +138,24 @@ func (s *Server) issueSession(w http.ResponseWriter, r *http.Request, user *stor
 	csrf, _ := security.RandomToken(16)
 	expires := time.Now().UTC().Add(s.cfg.Auth.SessionTTL)
 	_, _ = s.store.CreateSession(r.Context(), user.ID, security.HashToken(token), csrf, expires, r.RemoteAddr, r.UserAgent())
-	http.SetCookie(w, &http.Cookie{
+	secure := strings.HasPrefix(s.cfg.PublicURL, "https://")
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- Secure derived from configured public URL (true in HTTPS deployments)
 		Name:     s.cfg.Auth.SessionCookieName,
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   strings.HasPrefix(s.cfg.PublicURL, "https://"),
+		Secure:   secure,
 		Expires:  expires,
 	})
 	// also expose CSRF token in a non-httpOnly cookie for SPA
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- CSRF double-submit cookie must be readable by JS; Secure derived from configured public URL
 		Name:     "taskflow_csrf",
 		Value:    csrf,
 		Path:     "/",
 		HttpOnly: false,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   strings.HasPrefix(s.cfg.PublicURL, "https://"),
+		Secure:   secure,
 		Expires:  expires,
 	})
 }

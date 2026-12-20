@@ -56,7 +56,22 @@ for i in $(seq 1 90); do
   fi
 done
 
-echo "e2e: running Playwright smoke tests"
+echo "e2e: starting background worker bootstrap (waits for project creation)"
+(
+  for i in $(seq 1 120); do
+    PID=$(docker compose -p "$PROJECT" -f compose.yaml -f "$OVERRIDE" exec -T postgres psql -U taskflow -d taskflow -tAc "select id from projects order by created_at asc limit 1" 2>/dev/null | tr -d '[:space:]' || true)
+    if [ -n "$PID" ]; then
+      echo "e2e: detected project $PID, starting worker"
+      docker compose -p "$PROJECT" -f compose.yaml -f "$OVERRIDE" run -d --name "${PROJECT}-worker" --no-deps -e TASKFLOW_DATABASE_URL=postgres://taskflow:taskflow@postgres:5432/taskflow?sslmode=disable -e TASKFLOW_REDIS_URL=redis://redis:6379/0 worker worker start --project-id "$PID" --queues default --concurrency 2 >/dev/null 2>&1 || true
+      exit 0
+    fi
+    sleep 2
+  done
+  echo "e2e: worker bootstrap timed out (no project found)"
+) &
+WORKER_BOOTSTRAP_PID=$!
+
+echo "e2e: running Playwright functional tests"
 cd apps/dashboard
 if [ ! -d node_modules ]; then
   bun install --frozen-lockfile 2>/dev/null || bun install

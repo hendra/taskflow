@@ -321,7 +321,8 @@ func initCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(".env", b, 0600); err != nil {
+		const envPath = ".env"
+		if err := os.WriteFile(envPath, b, 0600); err != nil { // #nosec G703 -- hardcoded local path, no user-controlled input
 			return err
 		}
 		fmt.Println("created .env from .env.example")

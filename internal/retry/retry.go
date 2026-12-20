@@ -1,8 +1,9 @@
 package retry
 
 import (
+	cryptoRand "crypto/rand"
+	"encoding/binary"
 	"math"
-	"math/rand/v2"
 	"time"
 )
 
@@ -30,7 +31,12 @@ func (p Policy) NextDelay(attempt int) time.Duration {
 		// Full jitter in [delay/2, delay]
 		half := int64(delay / 2)
 		if half > 0 {
-			delay = time.Duration(half) + time.Duration(rand.Int64N(half+1))
+			var b [8]byte
+			if _, err := cryptoRand.Read(b[:]); err == nil {
+				delay = time.Duration(half) + time.Duration(int64(binary.LittleEndian.Uint64(b[:])%uint64(half+1))) // #nosec G115 -- modulo bounds to half+1
+			} else {
+				delay = time.Duration(half)
+			}
 		}
 	}
 	if delay < 0 {

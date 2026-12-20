@@ -383,17 +383,26 @@ function AdminPage({pid}:{pid:string}) {
   const creds = useQuery({queryKey:['worker-creds',pid], queryFn:()=>api.workerCreds(pid)})
   const audit = useQuery({queryKey:['audit',pid], queryFn:()=>api.auditLogs(pid)})
   const members = useQuery({queryKey:['members',pid], queryFn:()=>api.members(pid)})
+  const projects = useQuery({queryKey:['projects'], queryFn:()=>api.projects()})
   const [keyName,setKeyName]=useState('ci-key')
   const [keyRole,setKeyRole]=useState('operator')
   const [credName,setCredName]=useState('worker-1')
   const [secret,setSecret]=useState('')
+  const [newProject,setNewProject]=useState('')
+  const [projectErr,setProjectErr]=useState('')
   const createKey = useMutation({mutationFn:()=>api.createApiKey(pid,{name:keyName,role:keyRole,scopes:[]}), onSuccess:(r:any)=>{setSecret(r.secret); qc.invalidateQueries({queryKey:['api-keys',pid]})}})
   const revokeKey = useMutation({mutationFn:(id:string)=>api.revokeApiKey(pid,id), onSuccess:()=>qc.invalidateQueries({queryKey:['api-keys',pid]})})
   const createCred = useMutation({mutationFn:()=>api.createWorkerCred(pid,{name:credName}), onSuccess:(r:any)=>{setSecret(r.secret); qc.invalidateQueries({queryKey:['worker-creds',pid]})}})
   const revokeCred = useMutation({mutationFn:(id:string)=>api.revokeWorkerCred(pid,id), onSuccess:()=>qc.invalidateQueries({queryKey:['worker-creds',pid]})})
+  const createProject = useMutation({mutationFn:()=>api.createProject({name:newProject,description:''}), onSuccess:()=>{setNewProject(''); setProjectErr(''); qc.invalidateQueries({queryKey:['projects']})}, onError:(e:any)=>setProjectErr(e.message)})
   return <div className="space-y-4">
-    <div><h1 className="text-2xl font-bold">Admin</h1><p className="text-sm text-slate-500">API keys, worker credentials, members, and audit logs.</p></div>
+    <div><h1 className="text-2xl font-bold">Admin</h1><p className="text-sm text-slate-500">Projects, API keys, worker credentials, members, and audit logs.</p></div>
     {secret && <Card title="New secret (copy now)"><div className="font-mono text-sm break-all bg-slate-50 dark:bg-slate-950 p-3 rounded">{secret}</div><div className="mt-2"><Btn variant="ghost" onClick={()=>setSecret('')}>Dismiss</Btn></div></Card>}
+    <Card title="Projects" right={<div className="flex gap-2"><Input placeholder="New project name" value={newProject} onChange={e=>setNewProject(e.target.value)} className="!w-48"/><Btn onClick={()=>createProject.mutate()} disabled={!newProject||createProject.isPending}>Create project</Btn></div>}>
+      {projectErr && <div className="text-sm text-red-600 mb-2">{projectErr}</div>}
+      <table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Name</th><th className="py-1 pr-2">Slug</th><th className="py-1">Created</th></tr></thead>
+      <tbody>{(projects.data?.data||[]).map((p:any)=><tr key={p.id} className="border-t border-slate-100 dark:border-slate-800/60"><td className="py-2 pr-2">{p.name}</td><td className="py-2 pr-2 font-mono text-xs">{p.slug}</td><td className="py-2">{fmt(p.created_at)}</td></tr>)}</tbody></table>
+    </Card>
     <div className="grid md:grid-cols-2 gap-4">
       <Card title="API keys" right={<div className="flex gap-2"><Input value={keyName} onChange={e=>setKeyName(e.target.value)} className="!w-32"/><Select value={keyRole} onChange={e=>setKeyRole(e.target.value)} className="!w-28"><option>operator</option><option>admin</option><option>viewer</option><option>owner</option></Select><Btn onClick={()=>createKey.mutate()}>Create</Btn></div>}>
         <table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th className="py-1 pr-2">Name</th><th className="py-1 pr-2">Prefix</th><th className="py-1 pr-2">Role</th><th className="py-1">Action</th></tr></thead>
