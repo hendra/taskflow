@@ -35,6 +35,7 @@
 - Release snapshot artifacts present: `dist/taskflow_linux_amd64`, `dist/checksums.sha256`, `dist/sbom.cdx.json`.
 - Remote CI (code commit 406a3d2fb9bc32f78cbedf644276a1c53be71aa8): CI success https://github.com/hendra/taskflow/actions/runs/50629545663 ; CI success https://github.com/hendra/taskflow/actions/runs/50629540726 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50629545599
 - Remote CI (docs commit 1a106c838c58c286ec0190654f0760e9d3fae2a5): CI success https://github.com/hendra/taskflow/actions/runs/50629921976 ; CI success https://github.com/hendra/taskflow/actions/runs/50629917284 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50629922046
+- Remote CI (latest docs commit 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8): CI success https://github.com/hendra/taskflow/actions/runs/50630146999 ; CI success https://github.com/hendra/taskflow/actions/runs/50630142881 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50630147127
 
 ## Exact next task
 1. No blocking release task. PR #1 is ready for review/merge decision by maintainer (do not merge automatically).
