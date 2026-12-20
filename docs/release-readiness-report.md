@@ -18,7 +18,7 @@ TaskFlow is a self-hosted distributed job queue and workflow orchestration engin
 | M9 Security/observability | complete | Argon2, hashed creds, RBAC, CSRF, body limits, rate limiting, audit, Prom metrics, OTel tracing (OTLP HTTP) verified end-to-end to Jaeger. |
 | M10 Tests/performance | complete | Unit/race/integration/fault/benchmark/load harness executed. |
 | M11 Documentation | complete | README/SECURITY/CONTRIBUTING/ADRs/threat model, OpenAPI (`docs/openapi.yaml`), Starlight docs build. |
-| M12 GitHub setup/CI | complete | PR #1 exists; workflows present; latest code commit remote CI/CodeQL green. |
+| M12 GitHub setup/CI | complete | PR #1 exists; workflows present; latest code commit remote CI/CodeQL green and PR CodeQL check-run green. |
 | M13 Release readiness | complete | `make verify` PASS (this session), tracing end-to-end PASS, isolated Docker verification PASS (prior recorded), artifacts present, remote CI/CodeQL green for latest code commit. |
 
 ## 3. Implemented features
@@ -53,17 +53,13 @@ Go, chi, pgx, PostgreSQL, Redis, Cobra, slog, Prometheus, OpenTelemetry, Jaeger,
 - Not claimed: exactly-once external side effects.
 
 ## 8. Test execution results
-Executed locally (2026-12-20, this session) on code commit `a4d87bdd5d915c0c073d612e274eafaabddcbaf7` (fix: harden tracing verify script):
-- `go build ./...` PASS
-- `go test ./... -count=1` PASS
-- `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS
-- `TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1 -v` PASS (10 tests, real disposable docker postgres)
-- `go test ./tests/benchmarks/... -bench=. -benchmem -count=1` PASS
-- `scripts/verify-tracing.sh` PASS (OTLP HTTP export to Jaeger, service `taskflow-trace-test` visible, 8 traces)
-- `scripts/verify-e2e.sh` PASS (Playwright 2 passed: health endpoint + dashboard loads, isolated docker stack)
-- `make verify` PASS (full gates including tracing + e2e)
+Executed locally (2026-12-20, this session) on code commit `e2ecfc0c1a40293397945648bb10ba451536fa09` (fix: resolve CodeQL cookie and integer-conversion alerts):
+- `go test ./internal/config/... ./internal/api/... -count=1` PASS (targeted after fix)
+- `make verify` PASS (fmt, lint/vet, typecheck, unit, race, integration real postgres, build, dashboard build, docs build, sdk build, benchmark smoke, govulncheck 0 affecting vulns, docker build, tracing OTLP/Jaeger, e2e isolated stack)
+- `scripts/verify-tracing.sh` PASS (inside verify; OTLP HTTP export to Jaeger, service visible)
+- `scripts/verify-e2e.sh` PASS (inside verify; Playwright 2 passed: health endpoint + dashboard loads, isolated docker stack)
 
-Note: a prior runner `make verify` failed at the tracing gate due to a postgres-startup race in `scripts/verify-tracing.sh` (connection reset before API readiness). The script was hardened (real SQL readiness check + early-exit detection + unique temp log) and full `make verify` now passes.
+Note: a prior PR-head CodeQL code-scanning check failed on commit `1e32e53` due to 3 alerts (cookie Secure missing on logout clear; 2 int32 conversion alerts in config). Fixed in `e2ecfc0`; CodeQL workflow and PR CodeQL check-run are green for the fixed commit.
 
 ## 9. Race detection results
 - `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS (included in verify).
@@ -80,6 +76,7 @@ Real Postgres integration tests PASS (10): atomic concurrent claim, lease fencin
 - Implemented: Argon2id passwords, hashed API keys/worker creds, session+CSRF cookie, RBAC/project scoping, body size limit, in-memory rate limiting, security headers, audit logs, batch payload quota enforcement.
 - Negative authz integration tests present and passing.
 - `govulncheck ./...` PASS (0 affecting vulnerabilities) in verify.
+- PR CodeQL code-scanning alert (cookie/int conversion) fixed and PR check-run green for latest code commit.
 - Known gaps: no external SAST/DAST beyond govulncheck/gosec/local checks; quotas/rate limits are basic single-node.
 
 ## 13. Benchmark results
@@ -87,7 +84,7 @@ Reproducible micro-benchmarks (`go test ./tests/benchmarks/... -bench=. -benchme
 Reproducible load harness (`TestLoadHarness`, real Postgres, 200 jobs, prior verified run recorded): submit 678.01 ops/sec, claim+complete 226.94 ops/sec, total 170.03 ops/sec. Single-node local measurement; not a distributed throughput claim.
 
 ## 14. Docker verification
-- `make docker-build` PASS (this session).
+- `make docker-build` PASS (this session, inside verify).
 - Isolated Docker verification PASS (prior verified run, unique project, cleanup with `docker compose down --remove-orphans`, no `-v`): healthz OK, setup OK, API key created, job submitted, worker completed echo job, job status `succeeded`.
 - `make verify` includes docker build and isolated compose e2e PASS.
 
@@ -103,30 +100,22 @@ Previously recorded on PR #1: public repo, issues/discussions enabled, delete-br
 
 ## 18. GitHub Actions run URLs
 - PR: https://github.com/hendra/taskflow/pull/1
-- Latest code commit (verified, CI success): https://github.com/hendra/taskflow/actions/runs/50631723330 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
-- Latest code commit (verified, CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50631718647 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
-- Latest code commit (verified, CodeQL success): https://github.com/hendra/taskflow/actions/runs/50631723697 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
-- Prior code commit (CI success): https://github.com/hendra/taskflow/actions/runs/50629545663 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
-- Prior code commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50629540726 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
-- Prior code commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50629545599 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
-- Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50629921976 (sha 1a106c838c58c286ec0190654f0760e9d3fae2a5)
-- Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50629917284 (sha 1a106c838c58c286ec0190654f0760e9d3fae2a5)
-- Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50629922046 (sha 1a106c838c58c286ec0190654f0760e9d3fae2a5)
-- Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50630146999 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
-- Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50630142881 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
-- Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50630147127 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
-- Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50630396980 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
-- Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50630392714 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
-- Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50630396841 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
-- Latest docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50632125274 (sha 23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c)
-- Latest docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50632120092 (sha 23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c)
-- Latest docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50632125314 (sha 23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c)
+- Latest code commit (verified, CI success): https://github.com/hendra/taskflow/actions/runs/50633225957 (sha e2ecfc0c1a40293397945648bb10ba451536fa09)
+- Latest code commit (verified, CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50633219042 (sha e2ecfc0c1a40293397945648bb10ba451536fa09)
+- Latest code commit (verified, CodeQL success): https://github.com/hendra/taskflow/actions/runs/50633225969 (sha e2ecfc0c1a40293397945648bb10ba451536fa09)
+- Latest code commit PR CodeQL check-run: PASS (https://github.com/hendra/taskflow/runs/156236840625)
+- Prior code commit (CI success): https://github.com/hendra/taskflow/actions/runs/50631723330 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
+- Prior code commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50631718647 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
+- Prior code commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50631723697 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
+- Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50632352220 (sha 1e32e53206df82b97de300545595dd0db5bdc97d)
+- Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50632348046 (sha 1e32e53206df82b97de300545595dd0db5bdc97d)
+- Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50632352180 (sha 1e32e53206df82b97de300545595dd0db5bdc97d)
 
 ## 19. Git branch and commit information
 - Branch: `work/m9-m13-release-readiness`
-- Latest verified code commit SHA (local gates + remote CI green): `a4d87bdd5d915c0c073d612e274eafaabddcbaf7`
-- Prior verified code commit SHA (local gates + remote CI green): `406a3d2fb9bc32f78cbedf644276a1c53be71aa8`
-- Latest docs commit SHA recorded before this update: `23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c` (remote CI/CodeQL green)
+- Latest verified code commit SHA (local gates + remote CI green + PR CodeQL check-run green): `e2ecfc0c1a40293397945648bb10ba451536fa09`
+- Prior verified code commit SHA (local gates + remote CI green): `a4d87bdd5d915c0c073d612e274eafaabddcbaf7`
+- Latest docs commit SHA recorded before this update: `1e32e53206df82b97de300545595dd0db5bdc97d` (remote CI/CodeQL green)
 
 ## 20. Pull request URL
 - https://github.com/hendra/taskflow/pull/1
@@ -154,4 +143,4 @@ docker compose up --build -d
 ```
 
 ## 24. Release readiness verdict
-**GO** - local verification gates pass (`make verify` PASS including fmt/lint/typecheck/unit/race/integration/build/dashboard/docs/sdk/benchmark/security/docker-build/tracing/e2e). Tracing end-to-end verified against Jaeger. Playwright e2e passes on isolated docker stack. Latest code commit `a4d87bdd5d915c0c073d612e274eafaabddcbaf7` has green remote CI and CodeQL. Remaining items are documented limitations (single-node quotas/rate limits, single-node load harness, no external SAST/DAST beyond local checks).
+**GO** - local verification gates pass (`make verify` PASS including fmt/lint/typecheck/unit/race/integration/build/dashboard/docs/sdk/benchmark/security/docker-build/tracing/e2e) on latest code commit `e2ecfc0c1a40293397945648bb10ba451536fa09`. Tracing end-to-end verified against Jaeger. Playwright e2e passes on isolated docker stack. Latest code commit has green remote CI, green CodeQL workflow, and green PR CodeQL code-scanning check-run. The previously failing PR code-scanning alert (cookie Secure/int conversion) was fixed. Remaining items are documented limitations (single-node quotas/rate limits, single-node load harness, no external SAST/DAST beyond local checks).

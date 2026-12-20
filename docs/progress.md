@@ -22,24 +22,15 @@
 - M13 Release readiness: complete - full `make verify` PASS (includes tracing+e2e), tracing end-to-end PASS, isolated Docker verification PASS (prior recorded), artifacts present, remote CI/CodeQL green.
 
 ## Verification evidence (this session)
-- Fixed make-verify blocker: e2e/integration/tracing scripts now pick ephemeral free ports; added tracing gate to `make verify`; removed unused Dockerfile syntax pin that caused transient registry fetch failure.
-- Fixed tracing verify flake (this run): `scripts/verify-tracing.sh` now waits for real SQL readiness (`pg_isready` + `select 1`), detects early API exit, and uses a unique temp log file. Re-verified tracing PASS (service `taskflow-trace-test`, 8 traces).
-- `go build ./...` PASS
-- `go test ./... -count=1` PASS (unit)
-- `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS
-- `TASKFLOW_INTEGRATION_TESTS=1 go test ./tests/integration/... -count=1 -v` PASS (10 tests) via disposable docker postgres (`scripts/verify-integration.sh`)
-- `go test ./tests/benchmarks/... -bench=. -benchmem -count=1` PASS (BenchmarkRetryDelay, BenchmarkJobStateTransition)
-- Load harness (prior verified, reproducible): `TestLoadHarness` real Postgres, 200 jobs: submit 678.01 ops/sec, claim+complete 226.94 ops/sec, total 170.03 ops/sec.
-- Playwright E2E: `2 passed` (health endpoint + dashboard loads) via isolated docker stack (`scripts/verify-e2e.sh` / `make verify`).
-- OTel end-to-end: `scripts/verify-tracing.sh` PASS - OTLP HTTP export to Jaeger, service `taskflow-trace-test` visible, 8 traces returned by Jaeger API.
-- `make verify` PASS (fmt, lint/vet, typecheck, unit, race, integration real postgres, build, dashboard build, docs build, sdk build, benchmark smoke, govulncheck 0 affecting vulns, docker build, tracing OTLP/Jaeger, e2e isolated stack).
+- Fixed PR-head CodeQL code-scanning failure (3 alerts): logout/CSRF-clear cookie now sets Secure (matches session policy), DB pool config uses bounded int32 parsing (`getenvInt32`).
+- `go test ./internal/config/... ./internal/api/... -count=1` PASS after fix.
+- `make verify` PASS (fmt, lint/vet, typecheck, unit, race, integration real postgres, build, dashboard build, docs build, sdk build, benchmark smoke, govulncheck 0 affecting vulns, docker build, tracing OTLP/Jaeger, e2e isolated stack) on code commit `e2ecfc0c1a40293397945648bb10ba451536fa09`.
+- Playwright E2E: `2 passed` (health endpoint + dashboard loads) via isolated docker stack (inside verify).
+- OTel end-to-end: tracing gate PASS inside verify (OTLP HTTP export to Jaeger).
 - Release snapshot artifacts present: `dist/taskflow_linux_amd64`, `dist/checksums.sha256`, `dist/sbom.cdx.json`.
-- Remote CI (code commit 406a3d2fb9bc32f78cbedf644276a1c53be71aa8): CI success https://github.com/hendra/taskflow/actions/runs/50629545663 ; CI success https://github.com/hendra/taskflow/actions/runs/50629540726 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50629545599
-- Remote CI (latest code commit a4d87bdd5d915c0c073d612e274eafaabddcbaf7): CI success https://github.com/hendra/taskflow/actions/runs/50631723330 ; CI success https://github.com/hendra/taskflow/actions/runs/50631718647 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50631723697
-- Remote CI (docs commit 1a106c838c58c286ec0190654f0760e9d3fae2a5): CI success https://github.com/hendra/taskflow/actions/runs/50629921976 ; CI success https://github.com/hendra/taskflow/actions/runs/50629917284 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50629922046
-- Remote CI (docs commit 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8): CI success https://github.com/hendra/taskflow/actions/runs/50630146999 ; CI success https://github.com/hendra/taskflow/actions/runs/50630142881 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50630147127
-- Remote CI (docs commit 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496): CI success https://github.com/hendra/taskflow/actions/runs/50630396980 ; CI success https://github.com/hendra/taskflow/actions/runs/50630392714 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50630396841
-- Remote CI (latest docs commit 23821a6b9df22a9c9e73bfadc8d82a1945c6ea3c): CI success https://github.com/hendra/taskflow/actions/runs/50632125274 ; CI success https://github.com/hendra/taskflow/actions/runs/50632120092 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50632125314
+- Remote CI (latest code commit e2ecfc0c1a40293397945648bb10ba451536fa09): CI success https://github.com/hendra/taskflow/actions/runs/50633225957 ; CI success https://github.com/hendra/taskflow/actions/runs/50633219042 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50633225969 ; PR CodeQL check-run PASS.
+- Remote CI (prior code commit a4d87bdd5d915c0c073d612e274eafaabddcbaf7): CI success https://github.com/hendra/taskflow/actions/runs/50631723330 ; CI success https://github.com/hendra/taskflow/actions/runs/50631718647 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50631723697
+- Remote CI (docs commit 1e32e53206df82b97de300545595dd0db5bdc97d): CI success https://github.com/hendra/taskflow/actions/runs/50632352220 ; CI success https://github.com/hendra/taskflow/actions/runs/50632348046 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50632352180
 
 ## Exact next task
 1. No blocking release task. PR #1 is ready for review/merge decision by maintainer (do not merge automatically).
