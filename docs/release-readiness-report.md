@@ -18,8 +18,8 @@ TaskFlow is a self-hosted distributed job queue and workflow orchestration engin
 | M9 Security/observability | complete | Argon2, hashed creds, RBAC, CSRF, body limits, rate limiting, audit, Prom metrics, OTel tracing (OTLP HTTP) verified end-to-end to Jaeger. |
 | M10 Tests/performance | complete | Unit/race/integration/fault/benchmark/load harness executed. |
 | M11 Documentation | complete | README/SECURITY/CONTRIBUTING/ADRs/threat model, OpenAPI (`docs/openapi.yaml`), Starlight docs build. |
-| M12 GitHub setup/CI | complete | PR #1 exists; workflows present; current code commit remote CI/CodeQL green. |
-| M13 Release readiness | complete | `make verify` PASS, isolated Docker verification previously PASS (recorded), tracing PASS, artifacts present, remote CI green. |
+| M12 GitHub setup/CI | complete | PR #1 exists; workflows present; latest code commit remote CI/CodeQL green. |
+| M13 Release readiness | complete | `make verify` PASS (this session), tracing end-to-end PASS, isolated Docker verification PASS (prior recorded), artifacts present, remote CI/CodeQL green for latest code commit. |
 
 ## 3. Implemented features
 - Job submit/get/list/cancel/retry, idempotency key, priority, delay, timeout, queue controls.
@@ -53,7 +53,7 @@ Go, chi, pgx, PostgreSQL, Redis, Cobra, slog, Prometheus, OpenTelemetry, Jaeger,
 - Not claimed: exactly-once external side effects.
 
 ## 8. Test execution results
-Executed locally (2026-12-20, this session) on code commit `406a3d2fb9bc32f78cbedf644276a1c53be71aa8`:
+Executed locally (2026-12-20, this session) on code commit `a4d87bdd5d915c0c073d612e274eafaabddcbaf7` (fix: harden tracing verify script):
 - `go build ./...` PASS
 - `go test ./... -count=1` PASS
 - `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS
@@ -62,6 +62,8 @@ Executed locally (2026-12-20, this session) on code commit `406a3d2fb9bc32f78cbe
 - `scripts/verify-tracing.sh` PASS (OTLP HTTP export to Jaeger, service `taskflow-trace-test` visible, 8 traces)
 - `scripts/verify-e2e.sh` PASS (Playwright 2 passed: health endpoint + dashboard loads, isolated docker stack)
 - `make verify` PASS (full gates including tracing + e2e)
+
+Note: a prior runner `make verify` failed at the tracing gate due to a postgres-startup race in `scripts/verify-tracing.sh` (connection reset before API readiness). The script was hardened (real SQL readiness check + early-exit detection + unique temp log) and full `make verify` now passes.
 
 ## 9. Race detection results
 - `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS (included in verify).
@@ -101,21 +103,27 @@ Previously recorded on PR #1: public repo, issues/discussions enabled, delete-br
 
 ## 18. GitHub Actions run URLs
 - PR: https://github.com/hendra/taskflow/pull/1
-- Code commit (verified, CI success): https://github.com/hendra/taskflow/actions/runs/50629545663 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
-- Code commit (verified, CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50629540726 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
-- Code commit (verified, CodeQL success): https://github.com/hendra/taskflow/actions/runs/50629545599 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
+- Latest code commit (verified, CI success): https://github.com/hendra/taskflow/actions/runs/50631723330 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
+- Latest code commit (verified, CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50631718647 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
+- Latest code commit (verified, CodeQL success): https://github.com/hendra/taskflow/actions/runs/50631723697 (sha a4d87bdd5d915c0c073d612e274eafaabddcbaf7)
+- Prior code commit (CI success): https://github.com/hendra/taskflow/actions/runs/50629545663 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
+- Prior code commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50629540726 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
+- Prior code commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50629545599 (sha 406a3d2fb9bc32f78cbedf644276a1c53be71aa8)
 - Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50629921976 (sha 1a106c838c58c286ec0190654f0760e9d3fae2a5)
 - Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50629917284 (sha 1a106c838c58c286ec0190654f0760e9d3fae2a5)
 - Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50629922046 (sha 1a106c838c58c286ec0190654f0760e9d3fae2a5)
-- Latest docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50630146999 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
-- Latest docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50630142881 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
-- Latest docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50630147127 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
-- Previous green CI (reference): https://github.com/hendra/taskflow/actions/runs/50628198434 (sha a333e5239ca242be967aa3fbca7e94bec07558a5)
+- Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50630146999 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
+- Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50630142881 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
+- Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50630147127 (sha 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8)
+- Docs commit (CI success): https://github.com/hendra/taskflow/actions/runs/50630396980 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
+- Docs commit (CI success, duplicate trigger): https://github.com/hendra/taskflow/actions/runs/50630392714 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
+- Docs commit (CodeQL success): https://github.com/hendra/taskflow/actions/runs/50630396841 (sha 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496)
 
 ## 19. Git branch and commit information
 - Branch: `work/m9-m13-release-readiness`
-- Verified code commit SHA (local gates + remote CI green): `406a3d2fb9bc32f78cbedf644276a1c53be71aa8`
-- Latest verified docs commit SHA (remote CI/CodeQL green): `5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8`
+- Latest verified code commit SHA (local gates + remote CI green): `a4d87bdd5d915c0c073d612e274eafaabddcbaf7`
+- Prior verified code commit SHA (local gates + remote CI green): `406a3d2fb9bc32f78cbedf644276a1c53be71aa8`
+- Latest docs commit SHA recorded before this update: `6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496` (remote CI/CodeQL green)
 
 ## 20. Pull request URL
 - https://github.com/hendra/taskflow/pull/1
@@ -143,4 +151,4 @@ docker compose up --build -d
 ```
 
 ## 24. Release readiness verdict
-**GO** - local verification gates pass (`make verify` PASS including fmt/lint/typecheck/unit/race/integration/build/dashboard/docs/sdk/benchmark/security/docker-build/tracing/e2e). Tracing end-to-end verified against Jaeger. Playwright e2e passes on isolated docker stack. Current code commit `406a3d2fb9bc32f78cbedf644276a1c53be71aa8` has green remote CI and CodeQL. Remaining items are documented limitations (single-node quotas/rate limits, single-node load harness, no external SAST/DAST beyond local checks).
+**GO** - local verification gates pass (`make verify` PASS including fmt/lint/typecheck/unit/race/integration/build/dashboard/docs/sdk/benchmark/security/docker-build/tracing/e2e). Tracing end-to-end verified against Jaeger. Playwright e2e passes on isolated docker stack. Latest code commit `a4d87bdd5d915c0c073d612e274eafaabddcbaf7` has green remote CI and CodeQL. Remaining items are documented limitations (single-node quotas/rate limits, single-node load harness, no external SAST/DAST beyond local checks).

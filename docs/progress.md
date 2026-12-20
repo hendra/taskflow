@@ -23,6 +23,7 @@
 
 ## Verification evidence (this session)
 - Fixed make-verify blocker: e2e/integration/tracing scripts now pick ephemeral free ports; added tracing gate to `make verify`; removed unused Dockerfile syntax pin that caused transient registry fetch failure.
+- Fixed tracing verify flake (this run): `scripts/verify-tracing.sh` now waits for real SQL readiness (`pg_isready` + `select 1`), detects early API exit, and uses a unique temp log file. Re-verified tracing PASS (service `taskflow-trace-test`, 8 traces).
 - `go build ./...` PASS
 - `go test ./... -count=1` PASS (unit)
 - `CGO_ENABLED=1 go test -race ./internal/... -count=1` PASS
@@ -34,8 +35,10 @@
 - `make verify` PASS (fmt, lint/vet, typecheck, unit, race, integration real postgres, build, dashboard build, docs build, sdk build, benchmark smoke, govulncheck 0 affecting vulns, docker build, tracing OTLP/Jaeger, e2e isolated stack).
 - Release snapshot artifacts present: `dist/taskflow_linux_amd64`, `dist/checksums.sha256`, `dist/sbom.cdx.json`.
 - Remote CI (code commit 406a3d2fb9bc32f78cbedf644276a1c53be71aa8): CI success https://github.com/hendra/taskflow/actions/runs/50629545663 ; CI success https://github.com/hendra/taskflow/actions/runs/50629540726 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50629545599
+- Remote CI (latest code commit a4d87bdd5d915c0c073d612e274eafaabddcbaf7): CI success https://github.com/hendra/taskflow/actions/runs/50631723330 ; CI success https://github.com/hendra/taskflow/actions/runs/50631718647 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50631723697
 - Remote CI (docs commit 1a106c838c58c286ec0190654f0760e9d3fae2a5): CI success https://github.com/hendra/taskflow/actions/runs/50629921976 ; CI success https://github.com/hendra/taskflow/actions/runs/50629917284 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50629922046
-- Remote CI (latest docs commit 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8): CI success https://github.com/hendra/taskflow/actions/runs/50630146999 ; CI success https://github.com/hendra/taskflow/actions/runs/50630142881 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50630147127
+- Remote CI (docs commit 5b5a85db7f5a79ea0c79dbce2f82e0f6e11ea4e8): CI success https://github.com/hendra/taskflow/actions/runs/50630146999 ; CI success https://github.com/hendra/taskflow/actions/runs/50630142881 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50630147127
+- Remote CI (docs commit 6eaefa7fdcde32a0e04acff7e9cfd457cb0f1496): CI success https://github.com/hendra/taskflow/actions/runs/50630396980 ; CI success https://github.com/hendra/taskflow/actions/runs/50630392714 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50630396841
 
 ## Exact next task
 1. No blocking release task. PR #1 is ready for review/merge decision by maintainer (do not merge automatically).
