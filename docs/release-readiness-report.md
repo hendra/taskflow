@@ -6,7 +6,7 @@ TaskFlow has working RC baseline on PR #1 (`work/m9-m13-release-readiness`). Thi
 ## 2. Completed milestones
 - M0-M9, M11: complete (baseline/this session evidence).
 - M10: in_progress (unit/race/integration/fault/benchmarks pass; Playwright e2e spec added but not executed here).
-- M12: complete (CI/workflows updated; current-commit CI green: https://github.com/hendra/taskflow/actions/runs/50625105107 @ 62c1668).
+- M12: complete (CI/workflows updated; code commit CI green: https://github.com/hendra/taskflow/actions/runs/50625105107 @ 62c1668; docs commit CI green: https://github.com/hendra/taskflow/actions/runs/50625406788 @ 6ba39c3).
 - M13: in_progress (isolated Docker verification + snapshot/checksums/SBOM produced; verdict not GO).
 
 ## 3. Implemented features
@@ -93,7 +93,8 @@ Previously recorded on PR #1: public repo, issues/discussions enabled, delete-br
 
 ## 18. GitHub Actions run URLs
 - PR: https://github.com/hendra/taskflow/pull/1
-- Current-commit CI (success): https://github.com/hendra/taskflow/actions/runs/50625105107 (sha 62c1668245b9b2208363df9500ddd30083e52754)
+- Current-commit CI (success, docs commit): https://github.com/hendra/taskflow/actions/runs/50625406788 (sha 6ba39c3e07b152346ac651426e8f7f88552978c1)
+- Code commit CI (success): https://github.com/hendra/taskflow/actions/runs/50625105107 (sha 62c1668245b9b2208363df9500ddd30083e52754)
 - Previous CI (success): https://github.com/hendra/taskflow/actions/runs/50619553783
 - Previous CodeQL (success): https://github.com/hendra/taskflow/actions/runs/50619553836
 
@@ -128,4 +129,4 @@ docker compose up --build -d
 ```
 
 ## 24. Release readiness verdict
-**NO-GO** - current-commit CI is green for 62c1668, but remaining gates are incomplete/unverified (Playwright E2E not executed in-session, no throughput/load harness, OTel end-to-end backend validation not done).
+**NO-GO** - current-commit CI is green (6ba39c3), but remaining gates are incomplete/unverified (Playwright E2E not executed in-session, no throughput/load harness, OTel end-to-end backend validation not done).
