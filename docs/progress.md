@@ -31,6 +31,7 @@
 - Remote CI (latest code commit e2ecfc0c1a40293397945648bb10ba451536fa09): CI success https://github.com/hendra/taskflow/actions/runs/50633225957 ; CI success https://github.com/hendra/taskflow/actions/runs/50633219042 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50633225969 ; PR CodeQL check-run PASS.
 - Remote CI (prior code commit a4d87bdd5d915c0c073d612e274eafaabddcbaf7): CI success https://github.com/hendra/taskflow/actions/runs/50631723330 ; CI success https://github.com/hendra/taskflow/actions/runs/50631718647 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50631723697
 - Remote CI (docs commit 1e32e53206df82b97de300545595dd0db5bdc97d): CI success https://github.com/hendra/taskflow/actions/runs/50632352220 ; CI success https://github.com/hendra/taskflow/actions/runs/50632348046 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50632352180
+- Remote CI (latest docs commit 8d96fe6a4fe8cfd8399570cf40fcfff4c85b8453): CI success https://github.com/hendra/taskflow/actions/runs/50633573446 ; CI success https://github.com/hendra/taskflow/actions/runs/50633568943 ; CodeQL success https://github.com/hendra/taskflow/actions/runs/50633573647
 
 ## Exact next task
 1. No blocking release task. PR #1 is ready for review/merge decision by maintainer (do not merge automatically).
