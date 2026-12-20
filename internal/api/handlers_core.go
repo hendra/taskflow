@@ -119,7 +119,9 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if err == nil && c.Value != "" {
 		_ = s.store.DeleteSessionByTokenHash(r.Context(), security.HashToken(c.Value))
 	}
-	http.SetCookie(w, &http.Cookie{Name: s.cfg.Auth.SessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	secure := strings.HasPrefix(s.cfg.PublicURL, "https://")
+	http.SetCookie(w, &http.Cookie{Name: s.cfg.Auth.SessionCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure})
+	http.SetCookie(w, &http.Cookie{Name: "taskflow_csrf", Value: "", Path: "/", MaxAge: -1, HttpOnly: false, SameSite: http.SameSiteLaxMode, Secure: secure})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

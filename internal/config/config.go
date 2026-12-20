@@ -95,8 +95,8 @@ func Load() (Config, error) {
 		},
 		Database: DatabaseConfig{
 			URL:      getenv("TASKFLOW_DATABASE_URL", "postgres://taskflow:taskflow@localhost:5432/taskflow?sslmode=disable"),
-			MaxConns: int32(getenvInt("TASKFLOW_DATABASE_MAX_CONNS", 25)),
-			MinConns: int32(getenvInt("TASKFLOW_DATABASE_MIN_CONNS", 2)),
+			MaxConns: getenvInt32("TASKFLOW_DATABASE_MAX_CONNS", 25),
+			MinConns: getenvInt32("TASKFLOW_DATABASE_MIN_CONNS", 2),
 		},
 		Redis: RedisConfig{
 			Enabled: getenvBool("TASKFLOW_REDIS_ENABLED", true),
@@ -174,6 +174,16 @@ func getenvInt(key string, def int) int {
 		n, err := strconv.Atoi(v)
 		if err == nil {
 			return n
+		}
+	}
+	return def
+}
+
+func getenvInt32(key string, def int32) int32 {
+	if v := os.Getenv(key); v != "" {
+		n, err := strconv.ParseInt(v, 10, 32)
+		if err == nil {
+			return int32(n)
 		}
 	}
 	return def
