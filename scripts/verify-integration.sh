@@ -12,8 +12,12 @@ fi
 
 command -v docker >/dev/null 2>&1 || { echo "integration: docker required"; exit 1; }
 
+pick_port() {
+  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'
+}
+
 NAME="taskflow-itest-$$-$RANDOM"
-PORT="${TASKFLOW_ITEST_PORT:-55432}"
+PORT="${TASKFLOW_ITEST_PORT:-$(pick_port)}"
 cleanup() {
   docker rm -f "$NAME" >/dev/null 2>&1 || true
 }

@@ -72,6 +72,9 @@ docker-build: ## Build docker image
 docs-build: ## Build docs site
 	@if [ -f apps/docs/package.json ]; then cd apps/docs && (test -d node_modules || bun install) && bun run build; else echo "docs not configured" && exit 1; fi
 
+tracing: ## Verify OTLP tracing end-to-end (Jaeger + TaskFlow)
+	./scripts/verify-tracing.sh
+
 sdk-build: ## Build SDK packages
 	@if [ -f sdk/typescript/package.json ]; then cd sdk/typescript && bun run build; fi
 	@if [ -f sdk/python/pyproject.toml ]; then cd sdk/python && python3 -m build 2>/dev/null || (tmp=$$(mktemp -d) && python3 -m venv "$$tmp/venv" && "$$tmp/venv/bin/pip" install -q build && "$$tmp/venv/bin/python" -m build && rm -rf "$$tmp"); fi
@@ -91,6 +94,7 @@ verify: ## Run release verification gates (real, noninteractive; uses disposable
 	echo "== verify: benchmark smoke =="; $(MAKE) benchmark; \
 	echo "== verify: security =="; $(MAKE) security; \
 	echo "== verify: docker build =="; $(MAKE) docker-build; \
+	echo "== verify: tracing (OTLP/Jaeger) =="; $(MAKE) tracing; \
 	echo "== verify: e2e (isolated stack) =="; $(MAKE) e2e; \
 	echo "verify: PASS"
 

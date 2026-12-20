@@ -14,8 +14,12 @@ fi
 command -v docker >/dev/null 2>&1 || { echo "e2e: docker required"; exit 1; }
 command -v bun >/dev/null 2>&1 || { echo "e2e: bun required"; exit 1; }
 
+pick_port() {
+  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'
+}
+
 PROJECT="taskflow-e2e-$$-$RANDOM"
-PORT="${TASKFLOW_E2E_PORT:-18080}"
+PORT="${TASKFLOW_E2E_PORT:-$(pick_port)}"
 OVERRIDE="$(mktemp /tmp/taskflow-e2e-compose.XXXXXX.yaml)"
 cleanup() {
   docker compose -p "$PROJECT" -f compose.yaml -f "$OVERRIDE" down --remove-orphans >/dev/null 2>&1 || true

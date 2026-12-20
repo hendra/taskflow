@@ -5,13 +5,17 @@ cd "$ROOT"
 
 command -v docker >/dev/null 2>&1 || { echo "tracing: docker required"; exit 1; }
 
+pick_port() {
+  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()'
+}
+
 NAME="taskflow-trace-$$-$RANDOM"
 JAEGER="taskflow-jaeger-$$-$RANDOM"
 NET="taskflow-trace-net-$$-$RANDOM"
-PG_PORT="${TASKFLOW_TRACE_PG_PORT:-55434}"
-JAEGER_UI_PORT="${TASKFLOW_TRACE_JAEGER_UI_PORT:-16686}"
-JAEGER_OTLP_PORT="${TASKFLOW_TRACE_JAEGER_OTLP_PORT:-14318}"
-API_PORT="${TASKFLOW_TRACE_API_PORT:-18082}"
+PG_PORT="${TASKFLOW_TRACE_PG_PORT:-$(pick_port)}"
+JAEGER_UI_PORT="${TASKFLOW_TRACE_JAEGER_UI_PORT:-$(pick_port)}"
+JAEGER_OTLP_PORT="${TASKFLOW_TRACE_JAEGER_OTLP_PORT:-$(pick_port)}"
+API_PORT="${TASKFLOW_TRACE_API_PORT:-$(pick_port)}"
 
 cleanup() {
   kill "${API_PID:-}" >/dev/null 2>&1 || true
