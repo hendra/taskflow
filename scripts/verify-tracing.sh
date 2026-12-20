@@ -16,11 +16,13 @@ PG_PORT="${TASKFLOW_TRACE_PG_PORT:-$(pick_port)}"
 JAEGER_UI_PORT="${TASKFLOW_TRACE_JAEGER_UI_PORT:-$(pick_port)}"
 JAEGER_OTLP_PORT="${TASKFLOW_TRACE_JAEGER_OTLP_PORT:-$(pick_port)}"
 API_PORT="${TASKFLOW_TRACE_API_PORT:-$(pick_port)}"
+LOG_FILE="$(mktemp /tmp/taskflow-trace-api.XXXXXX.log)"
 
 cleanup() {
   kill "${API_PID:-}" >/dev/null 2>&1 || true
   docker rm -f "$NAME" "$JAEGER" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
+  rm -f "$LOG_FILE" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -33,9 +35,16 @@ docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --rm --name "$NAME" -e POSTGRES_DB=taskflow -e POSTGRES_USER=taskflow -e POSTGRES_PASSWORD=taskflow -p "127.0.0.1:${PG_PORT}:5432" postgres:16-alpine >/dev/null
 
 for i in $(seq 1 60); do
-  if docker exec "$NAME" pg_isready -U taskflow -d taskflow >/dev/null 2>&1; then break; fi
+  if docker exec "$NAME" pg_isready -U taskflow -d taskflow >/dev/null 2>&1 \
+    && docker exec "$NAME" psql -U taskflow -d taskflow -c 'select 1' >/dev/null 2>&1; then
+    break
+  fi
   sleep 1
-  if [ "$i" -eq 60 ]; then echo "tracing: postgres not ready"; exit 1; fi
+  if [ "$i" -eq 60 ]; then
+    echo "tracing: postgres not ready"
+    docker logs "$NAME" | tail -40 || true
+    exit 1
+  fi
 done
 
 echo "tracing: starting taskflow api with OTLP export"
@@ -53,12 +62,21 @@ export TASKFLOW_OTEL_ENABLED=true
 export TASKFLOW_OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:${JAEGER_OTLP_PORT}/v1/traces"
 export TASKFLOW_OTEL_SERVICE_NAME="taskflow-trace-test"
 
-go run ./cmd/taskflow serve > /tmp/taskflow-trace-api.log 2>&1 & API_PID=$!
+go run ./cmd/taskflow serve > "$LOG_FILE" 2>&1 & API_PID=$!
 
-for i in $(seq 1 60); do
+for i in $(seq 1 90); do
   if curl -fsS "http://127.0.0.1:${API_PORT}/healthz" >/dev/null 2>&1; then break; fi
+  if ! kill -0 "$API_PID" >/dev/null 2>&1; then
+    echo "tracing: api exited early"
+    tail -120 "$LOG_FILE" || true
+    exit 1
+  fi
   sleep 1
-  if [ "$i" -eq 60 ]; then echo "tracing: api not ready"; tail -80 /tmp/taskflow-trace-api.log || true; exit 1; fi
+  if [ "$i" -eq 90 ]; then
+    echo "tracing: api not ready"
+    tail -120 "$LOG_FILE" || true
+    exit 1
+  fi
 done
 
 echo "tracing: generating requests"
@@ -82,7 +100,7 @@ done
 if [ "$FOUND" != "1" ]; then
   echo "tracing: expected service not found in Jaeger"
   echo "jaeger logs:"; docker logs "$JAEGER" | tail -60 || true
-  echo "api logs:"; tail -60 /tmp/taskflow-trace-api.log || true
+  echo "api logs:"; tail -60 "$LOG_FILE" || true
   exit 1
 fi
 
