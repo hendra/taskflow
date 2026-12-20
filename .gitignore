@@ -54,3 +54,5 @@ sdk/python/build/
 
 # OS
 Thumbs.db
+apps/dashboard/tsconfig.tsbuildinfo
+tsconfig.tsbuildinfo

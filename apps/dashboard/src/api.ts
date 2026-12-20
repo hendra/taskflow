@@ -1,9 +1,17 @@
 export type ApiError = { error: { code: string; message: string }; request_id?: string }
 
+function csrfToken(): string {
+  const m = document.cookie.match(/(?:^|; )taskflow_csrf=([^;]+)/)
+  return m ? decodeURIComponent(m[1]) : ''
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string,string> = { 'Content-Type': 'application/json', ...(init?.headers as any || {}) }
+  const csrf = csrfToken()
+  if (csrf) headers['X-CSRF-Token'] = csrf
   const res = await fetch(path, {
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
+    headers,
     ...init,
   })
   if (!res.ok) {

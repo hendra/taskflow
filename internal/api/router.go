@@ -11,10 +11,13 @@ import (
 )
 
 func (s *Server) Router() http.Handler {
+	loginLimiter := newRateLimiter(20, time.Minute)
+	apiLimiter := newRateLimiter(300, time.Minute)
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(s.requestIDMiddleware)
+	r.Use(s.bodyLimitMiddleware)
 	r.Use(s.loggingMiddleware)
 	r.Use(s.metricsMiddleware)
 	r.Use(s.corsMiddleware)
@@ -27,11 +30,13 @@ func (s *Server) Router() http.Handler {
 	}
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(s.rateLimitMiddleware(apiLimiter))
 		r.Use(s.authenticateSession)
 		r.Use(s.authenticateAPIKey)
+		r.Use(s.csrfMiddleware)
 
-		r.Post("/auth/setup", s.handleSetup)
-		r.Post("/auth/login", s.handleLogin)
+		r.With(s.rateLimitMiddleware(loginLimiter)).Post("/auth/setup", s.handleSetup)
+		r.With(s.rateLimitMiddleware(loginLimiter)).Post("/auth/login", s.handleLogin)
 		r.Post("/auth/logout", s.handleLogout)
 		r.With(s.requireUser).Get("/auth/me", s.handleMe)
 
