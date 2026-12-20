@@ -32,3 +32,15 @@
 - OTel tracing and rate limiting need hardening.
 - Dashboard build not validated in this session (npm deps not installed here).
 - Final release-readiness report and GO verdict not issued.
+
+## Update (continuation session)
+- Added API body-limit, in-memory rate limiting, CSRF enforcement for session mutating requests.
+- Dashboard API client now sends CSRF header.
+- Added real Postgres integration tests (`tests/integration/engine_test.go`) covering atomic concurrent claims, lease fencing stale completion rejection, retry->dead-letter, idempotency+project isolation, queue pause/resume, workflow dependency resolution.
+- Upgraded `chi` and `pgx` to address govulncheck findings.
+- Built dashboard (`bun install && bun run build`) successfully.
+- Pushed branch and opened PR: https://github.com/hendra/taskflow/pull/1
+- CI (latest) passed: https://github.com/hendra/taskflow/actions/runs/50619553783
+- CodeQL (latest) passed: https://github.com/hendra/taskflow/actions/runs/50619553836
+- GitHub settings: delete-branch-on-merge enabled, discussions enabled, vulnerability alerts/private reporting enabled; default-branch ruleset updated with required status checks (go, dashboard, analyze (go), analyze (javascript-typescript)); release-tag ruleset already present.
+- Verdict remains NO-GO (M9-M13 incomplete).
